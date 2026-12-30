@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poker room</title>
+<meta name="claude:search" content="A shared room for a home Texas hold'em game played with real cards and no chips. Everyone opens the same link and taps their name; the coordinator starts numbered games, and each player taps fold, check, call or raise on their own phone while the page rotates the dealer and blinds, keeps the pot and side pots, and pays the winner. Green felt look, built for phones at the table.">
+<style>
+:root{color-scheme:dark;--felt:#0e3b2c;--felt2:#145039;--rail:#0a2a1f;--ink:#f4f7f2;--dim:#a9c2b4;--gold:#f5c542;--red:#ef5350;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--felt);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body{padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border:0;border-radius:12px;background:var(--felt2);padding:0 14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.35}
+button.gold{background:var(--gold);color:#1c1400}
+button.red{background:var(--red);color:#fff}
+button.ghost{background:transparent;border:1px solid var(--line)}
+input{min-height:48px;font-size:17px;border-radius:12px;border:1px solid var(--line);background:var(--rail);padding:0 12px;width:100%}
+h1{font-size:34px;line-height:1.05;margin:18px 0 4px}
+h2{font-size:18px;margin:22px 0 8px}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+.muted{color:var(--dim);font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:999px;padding:0 16px;background:var(--rail);border:1px solid var(--line);font-weight:600}
+.chip.on{background:var(--gold);color:#1c1400;border-color:var(--gold)}
+.chip .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1c1400;color:var(--gold);font-size:12px;margin-right:6px}
+.seats li{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.seats{list-style:none;padding:0;margin:0}
+.seats button{min-height:44px;min-width:44px;padding:0}
+/* table */
+header.top{position:sticky;top:0;z-index:5;background:var(--rail);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:8px;padding-block:8px}
+.pot{font-size:28px;font-weight:800;line-height:1}
+.pot small{display:block;font-size:12px;font-weight:500;color:var(--dim)}
+.streets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0 6px}
+.streets div{text-align:center;padding:6px 0;border-radius:8px;background:var(--rail);color:var(--dim);font-size:14px;font-weight:600}
+.streets div.on{background:var(--gold);color:#1c1400}
+.streets div.done{color:var(--ink)}
+.board{display:flex;gap:6px;justify-content:center;margin:8px 0 12px}
+.card{width:42px;height:60px;border-radius:7px;border:2px dashed rgba(255,255,255,.2)}
+.card.up{border:2px solid #fff;background:#fff linear-gradient(135deg,#fff,#dfe7e2)}
+.plist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--felt2);border:2px solid transparent;width:100%;text-align:left;min-height:64px}
+.pl.turn{border-color:var(--gold);background:#1c5c43}
+.pl.fold{opacity:.45}
+.pl .nm{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .st{font-size:13px;color:var(--dim)}
+.pl .amt{text-align:right;font-weight:700;font-size:17px}
+.pl .amt small{display:block;font-size:13px;color:var(--gold);font-weight:600}
+.btn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:12px;font-weight:800;background:var(--rail);color:var(--dim)}
+.btn.d{background:#fff;color:#111}.btn.s{background:#4fa3ff;color:#061a33}.btn.b{background:var(--gold);color:#1c1400}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--rail);margin-left:4px;color:var(--dim)}
+.tag.away{background:#5a4a12;color:#ffe08a}.tag.allin{background:var(--red);color:#fff}
+.dock{position:sticky;bottom:0;z-index:5;background:var(--rail);border-top:1px solid var(--line);padding:12px 0 calc(env(safe-area-inset-bottom) + 12px);margin-top:14px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.acts button{min-height:58px;font-size:17px}
+.who{font-size:20px;font-weight:800}
+.raise{display:grid;gap:8px;margin-top:8px}
+.raise .amtbox{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px}
+.raise .amtbox input{text-align:center;font-size:24px;font-weight:800}
+.presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.presets button{min-height:44px;font-size:14px}
+.log{font-size:14px;color:var(--dim);max-height:160px;overflow:auto;padding:0;margin:8px 0;list-style:none}
+.log li{padding:2px 0}
+.result{background:var(--felt2);border-radius:14px;padding:12px;margin:12px 0;border-left:4px solid var(--gold)}
+/* sheets */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--rail);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:88vh;overflow:auto}
+.sheet h3{margin:0 0 6px;font-size:22px}
+.sheet .stackb{display:grid;gap:8px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.names button{min-height:72px;font-size:19px;background:var(--felt2);display:grid;place-content:center}
+.names small{font-size:12px;color:var(--gold);font-weight:600}
+.offline{background:var(--red);color:#fff;text-align:center;padding:6px;font-size:14px;font-weight:600}
+.tag.you{background:var(--gold);color:#1c1400}
+label{display:block;font-size:14px;color:var(--dim)}
+.pos{color:#7ee2a8}.neg{color:#ff8a80}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--red);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;font-weight:600;max-width:90vw}
+.potpick{background:var(--felt2);border-radius:14px;padding:12px;margin-top:8px}
+@media(prefers-reduced-motion:no-preference){.pl{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><h1>Poker room</h1><p class="muted">Loading…</p></div></div>
+<div id="layer"></div>
+<script src="config.js"></script>
+<script>
+// ---- Poker engine (pure logic, no DOM) ----
+const STREETS = ['Pre-flop', 'Flop', 'Turn', 'River'];
+
+function uid() { return Math.random().toString(36).slice(2, 9); }
+
+function newGame(names, cfg) {
+  return {
+    cfg: { buyIn: cfg.buyIn, sb: cfg.sb, bb: cfg.bb, maxRebuys: 2 },
+    players: names.map(n => ({ id: uid(), name: n, stack: cfg.buyIn, buys: 1, away: false, removed: false })),
+    dealerIdx: -1, // seat index of last dealer; -1 = first player deals first
+    handNo: 0,
+    hand: null,
+    last: null,
+    started: Date.now()
+  };
+}
+
+const P = (G, id) => G.players.find(p => p.id === id);
+
+// next seat index after i (circular) whose player passes test
+function nextSeat(G, i, test) {
+  const n = G.players.length;
+  for (let k = 1; k <= n; k++) {
+    const j = (i + k + n) % n;
+    if (test(G.players[j])) return j;
+  }
+  return -1;
+}
+
+function canDeal(G) {
+  const dealt = G.players.filter(p => !p.removed && p.stack > 0);
+  const here = dealt.filter(p => !p.away);
+  if (here.length < 2) return 'Need at least 2 players who are here and have chips.';
+  return '';
+}
+
+function previewHand(G) {
+  if (canDeal(G)) return null;
+  const ok = p => !p.removed && p.stack > 0;
+  const d = nextSeat(G, G.dealerIdx, ok);
+  const count = G.players.filter(ok).length;
+  let sb, bb;
+  if (count === 2) { sb = d; bb = nextSeat(G, d, ok); }
+  else { sb = nextSeat(G, d, ok); bb = nextSeat(G, sb, ok); }
+  return { dealer: G.players[d].id, sb: G.players[sb].id, bb: G.players[bb].id, dealerIdx: d };
+}
+
+function startHand(G) {
+  const err = canDeal(G);
+  if (err) throw new Error(err);
+  const pv = previewHand(G);
+  G.dealerIdx = pv.dealerIdx;
+  G.handNo++;
+  const order = [];
+  // seat order starting after dealer
+  for (let k = 1; k <= G.players.length; k++) {
+    const p = G.players[(pv.dealerIdx + k) % G.players.length];
+    if (!p.removed && p.stack > 0) order.push(p.id);
+  }
+  const H = G.hand = {
+    no: G.handNo, street: 0, order,
+    dealer: pv.dealer, sb: pv.sb, bb: pv.bb,
+    bets: {}, contrib: {}, folded: {}, allin: {}, acted: {},
+    curBet: G.cfg.bb, minRaise: G.cfg.bb,
+    toAct: null, stage: 'bet', log: [], runout: false
+  };
+  order.forEach(id => { H.bets[id] = 0; H.contrib[id] = 0; });
+  put(G, H.sb, Math.min(G.cfg.sb, P(G, H.sb).stack));
+  H.log.push(`${P(G, H.sb).name} posted small blind $${H.bets[H.sb]}`);
+  put(G, H.bb, Math.min(G.cfg.bb, P(G, H.bb).stack));
+  H.log.push(`${P(G, H.bb).name} posted big blind $${H.bets[H.bb]}`);
+  H.toAct = H.bb; // so next actor is after BB
+  progress(G, H.bb);
+  return H;
+}
+
+function put(G, id, amt) {
+  const H = G.hand, p = P(G, id);
+  amt = Math.min(amt, p.stack);
+  p.stack -= amt; H.bets[id] += amt; H.contrib[id] += amt;
+  if (p.stack === 0) H.allin[id] = true;
+}
+
+function needs(G, id) {
+  const H = G.hand;
+  return !H.folded[id] && !H.allin[id] && (!H.acted[id] || H.bets[id] < H.curBet);
+}
+
+function nextActor(G, fromId) {
+  const H = G.hand, o = H.order, i = o.indexOf(fromId);
+  for (let k = 1; k <= o.length; k++) {
+    const id = o[(i + k) % o.length];
+    if (needs(G, id)) return id;
+  }
+  return null;
+}
+
+// after an action by `lastId`: decide what happens next
+function progress(G, lastId) {
+  const H = G.hand;
+  for (;;) {
+    const alive = H.order.filter(id => !H.folded[id]);
+    if (alive.length === 1) { return winUncontested(G, alive[0]); }
+    const canAct = alive.filter(id => !H.allin[id]);
+    const roundDone = !H.order.some(id => needs(G, id)) ||
+      (canAct.length <= 1 && canAct.every(id => H.bets[id] >= H.curBet));
+    if (roundDone) {
+      // street over
+      H.order.forEach(id => { H.bets[id] = 0; });
+      H.curBet = 0; H.minRaise = G.cfg.bb; H.acted = {};
+      if (H.street === 3 || canAct.length <= 1) {
+        H.runout = H.street < 3;
+        H.street = 3; H.stage = 'showdown'; H.toAct = null;
+        H.log.push(H.runout ? 'Everyone is all in. Deal the rest of the board.' : 'Showdown');
+        // auto-award pots with one eligible player
+        return;
+      }
+      H.street++;
+      H.log.push(`— ${STREETS[H.street]} —`);
+      lastId = H.dealer; // first to act is the first player after the dealer
+      continue;
+    }
+    const nx = nextActor(G, lastId);
+    H.toAct = nx;
+    if (nx && P(G, nx).away) {
+      H.folded[nx] = true; H.acted[nx] = true;
+      H.log.push(`${P(G, nx).name} is away, folded`);
+      lastId = nx;
+      continue;
+    }
+    return;
+  }
+}
+
+function legal(G) {
+  const H = G.hand;
+  if (!H || H.stage !== 'bet' || !H.toAct) return null;
+  const id = H.toAct, p = P(G, id);
+  const toCall = Math.max(0, H.curBet - H.bets[id]);
+  const maxTo = H.bets[id] + p.stack;
+  const canRaise = !H.acted[id] && p.stack > toCall;
+  return {
+    id, name: p.name, stack: p.stack, toCall: Math.min(toCall, p.stack),
+    canCheck: toCall === 0, canRaise,
+    callIsAllIn: toCall >= p.stack,
+    minTo: Math.min(H.curBet + H.minRaise, maxTo), maxTo,
+    word: H.curBet === 0 ? 'Bet' : 'Raise', bet: H.bets[id]
+  };
+}
+
+function act(G, type, to) {
+  const H = G.hand, L = legal(G);
+  if (!L) throw new Error('No one to act');
+  const id = L.id, name = L.name;
+  if (type === 'fold') {
+    H.folded[id] = true; H.log.push(`${name} folded`);
+  } else if (type === 'check') {
+    if (!L.canCheck) throw new Error('Cannot check, there is a bet to call');
+    H.log.push(`${name} checked`);
+  } else if (type === 'call') {
+    if (L.canCheck) throw new Error('Nothing to call');
+    put(G, id, L.toCall);
+    H.log.push(`${name} called $${L.toCall}${H.allin[id] ? ' (all in)' : ''}`);
+  } else if (type === 'raise' || type === 'allin') {
+    if (type === 'allin') to = L.maxTo;
+    to = Math.round(to);
+    if (type === 'allin' && to <= H.curBet) { // all-in for a call or less
+      put(G, id, L.toCall);
+      H.log.push(`${name} called $${L.toCall} (all in)`);
+    } else {
+      if (!L.canRaise) throw new Error('Raising is not allowed here');
+      if (to > L.maxTo) throw new Error('Not enough chips');
+      if (to < L.minTo) throw new Error(`Minimum is $${L.minTo}`);
+      const inc = to - H.curBet;
+      put(G, id, to - H.bets[id]);
+      if (inc >= H.minRaise) { H.minRaise = inc; H.acted = {}; }
+      H.curBet = to;
+      H.log.push(`${name} ${L.word === 'Bet' ? 'bet' : 'raised to'} $${to}${H.allin[id] ? ' (all in)' : ''}`);
+    }
+  } else throw new Error('Unknown action');
+  H.acted[id] = true;
+  progress(G, id);
+}
+
+function pots(G) {
+  const H = G.hand; if (!H) return [];
+  const live = H.order.filter(id => !H.folded[id]);
+  const levels = [...new Set(live.map(id => H.contrib[id]))].filter(v => v > 0).sort((a, b) => a - b);
+  const out = []; let prev = 0;
+  levels.forEach(L => {
+    let amt = 0;
+    H.order.forEach(id => { amt += Math.max(0, Math.min(H.contrib[id], L) - prev); });
+    const elig = live.filter(id => H.contrib[id] >= L);
+    const top = out[out.length - 1];
+    if (top && top.elig.join() === elig.join()) top.amt += amt;
+    else out.push({ amt, elig });
+    prev = L;
+  });
+  // folded money above the top live level
+  let extra = 0;
+  H.order.forEach(id => { extra += Math.max(0, H.contrib[id] - prev); });
+  if (extra && out.length) out[out.length - 1].amt += extra;
+  return out.filter(p => p.amt > 0);
+}
+
+function potTotal(G) {
+  const H = G.hand; if (!H) return 0;
+  return H.order.reduce((s, id) => s + H.contrib[id], 0);
+}
+
+function finish(G, wins, text) {
+  Object.entries(wins).forEach(([id, a]) => { P(G, id).stack += a; });
+  G.last = { no: G.hand.no, text, wins, log: G.hand.log };
+  G.hand = null;
+}
+
+function winUncontested(G, id) {
+  const amt = potTotal(G);
+  G.hand.log.push(`${P(G, id).name} wins $${amt}`);
+  finish(G, { [id]: amt }, `${P(G, id).name} won $${amt}. Everyone else folded.`);
+}
+
+// winners: array per pot of arrays of player ids
+function award(G, winners) {
+  const H = G.hand;
+  if (!H || H.stage !== 'showdown') throw new Error('Not at showdown');
+  const ps = pots(G), wins = {};
+  ps.forEach((pot, i) => {
+    let w = pot.elig.length === 1 ? pot.elig : (winners[i] || []).filter(id => pot.elig.includes(id));
+    if (!w.length) throw new Error(`Pick a winner for ${i ? 'side pot ' + i : 'the main pot'}`);
+    // order winners left of dealer for odd chips
+    w = H.order.filter(id => w.includes(id));
+    const share = Math.floor(pot.amt / w.length);
+    let rem = pot.amt - share * w.length;
+    w.forEach(id => { wins[id] = (wins[id] || 0) + share + (rem-- > 0 ? 1 : 0); });
+  });
+  const text = Object.entries(wins).map(([id, a]) => `${P(G, id).name} won $${a}`).join(', ') + '.';
+  H.log.push(text);
+  finish(G, wins, text);
+}
+
+function rebuy(G, id) {
+  const p = P(G, id);
+  if (G.hand && G.hand.order.includes(id)) throw new Error('Wait until this hand ends');
+  if (p.stack > 0) throw new Error('Rebuy is for players who are out of chips');
+  if (p.buys > G.cfg.maxRebuys) throw new Error('No rebuys left');
+  p.stack = G.cfg.buyIn; p.buys++;
+}
+
+function setAway(G, id, away) {
+  const p = P(G, id); p.away = away;
+  const H = G.hand;
+  if (away && H && H.stage === 'bet' && H.toAct === id) {
+    H.folded[id] = true; H.acted[id] = true;
+    H.log.push(`${p.name} is away, folded`);
+    progress(G, id);
+  }
+}
+
+function removePlayer(G, id) {
+  if (G.hand && G.hand.order.includes(id)) throw new Error('Wait until this hand ends');
+  P(G, id).removed = true;
+}
+
+function addPlayer(G, name) {
+  G.players.push({ id: uid(), name, stack: G.cfg.buyIn, buys: 1, away: false, removed: false });
+}
+
+const Engine = { STREETS, newGame, canDeal, previewHand, startHand, legal, act, pots, potTotal, award, rebuy, setAway, removePlayer, addPlayer, P };
+
+</script>
+<script>
+{
+// ---------- config ----------
+const DB = (window.POKER_DB || '').replace(/\/+$/, '');
+const ROOM = 'main';
+const ROOM_URL = DB + '/rooms/' + ROOM + '.json';
+const STATE_URL = DB + '/rooms/' + ROOM + '/state.json';
+const ME_KEY = 'pokerRoom.me';
+
+const E = Engine;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + n;
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const day = t => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+
+let R;            // room state from the database; undefined = loading, null = empty room
+let online = false;
+let busy = false;
+let me = '';
+try { me = localStorage.getItem(ME_KEY) || ''; } catch (e) {}
+const ui = { raise: false, raiseTo: 0, picks: [], showLog: false, sel: null, cfg: null, editRoster: false };
+
+const isCoord = () => R && me && me === R.coord;
+const myPlayer = () => R && R.game && R.game.players.find(p => p.name === me && !p.removed);
+
+// ---------- database ----------
+async function getRoom() {
+  const r = await fetch(ROOM_URL, { cache: 'no-store' });
+  if (!r.ok) throw new Error('Could not reach the room (' + r.status + ')');
+  return r.json();
+}
+
+// read, change, write. The database only accepts a write whose rev is one more
+// than the stored one, so two phones acting at once can't overwrite each other.
+async function tx(fn, opts = {}) {
+  if (busy) return false;
+  busy = true; render();
+  try {
+    for (let tries = 0; tries < 6; tries++) {
+      const cur = await getRoom();
+      const state = cur && cur.state ? JSON.parse(cur.state) : null;
+      let undo = cur && cur.undo ? JSON.parse(cur.undo) : [];
+      let next;
+      if (opts.undo) {
+        if (!undo.length) throw new Error('Nothing to undo');
+        next = JSON.parse(undo.pop());
+      } else if (opts.reset) {
+        next = null;
+      } else {
+        next = state ? JSON.parse(cur.state) : null;
+        next = fn(next) || next;
+        if (opts.keepUndo !== false && cur && cur.state) { undo.push(cur.state); undo = undo.slice(-20); }
+      }
+      if (opts.clearUndo) undo = [];
+      const body = { rev: ((cur && cur.rev) || 0) + 1, state: JSON.stringify(next), undo: JSON.stringify(undo), at: Date.now() };
+      const w = await fetch(ROOM_URL, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+      if (w.ok) {
+        R = next; ui.raise = false; ui.picks = []; ui.undoCount = undo.length;
+        return true;
+      }
+      if (w.status !== 401 && w.status !== 403) throw new Error('Save failed (' + w.status + ')');
+      await new Promise(r => setTimeout(r, 150 + Math.random() * 300)); // someone else saved first: try again on fresh data
+    }
+    throw new Error('Too busy, try again');
+  } catch (e) {
+    toast(e.message); return false;
+  } finally { busy = false; render(); }
+}
+
+function setRemote(str) {
+  try { R = str ? JSON.parse(str) : null; } catch (e) { return; }
+  if (R && R.game && R.game.hand && R.game.hand.stage === 'showdown') {
+    const n = E.pots(R.game).length; if (ui.picks.length !== n) ui.picks = [];
+  }
+  render();
+}
+
+let es, pollT;
+function connect() {
+  if (!DB) { R = 'nodb'; render(); return; }
+  const poll = async () => {
+    try { const cur = await getRoom(); online = true; ui.undoCount = cur && cur.undo ? JSON.parse(cur.undo).length : 0; setRemote(cur && cur.state); }
+    catch (e) { online = false; render(); }
+  };
+  if (window.EventSource) {
+    try {
+      es = new EventSource(STATE_URL);
+      const onPut = ev => { online = true; try { const m = JSON.parse(ev.data); if (m.path === '/') setRemote(m.data); else poll(); } catch (e) {} };
+      es.addEventListener('put', onPut);
+      es.addEventListener('patch', () => poll());
+      es.addEventListener('keep-alive', () => { if (!online) { online = true; render(); } });
+      es.onerror = () => { online = false; render(); };
+      es.onopen = () => { online = true; render(); };
+    } catch (e) { es = null; }
+  }
+  poll();
+  // safety net: refresh every 15 s in case a live update was missed (undo count too)
+  pollT = setInterval(poll, es ? 15000 : 2000);
+}
+
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
+}
+
+// ---------- sheets ----------
+function sheet(html) {
+  $('#layer').innerHTML = `<div class="veil" id="veil"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#veil').addEventListener('click', e => { if (e.target.id === 'veil') close(); });
+}
+function close() { $('#layer').innerHTML = ''; }
+function ask(title, text, okLabel, fn, danger) {
+  sheet(`<h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>
+    <div class="stackb"><button class="${danger ? 'red' : 'gold'}" id="ok">${esc(okLabel)}</button><button class="ghost" id="no">Cancel</button></div>`);
+  $('#ok').onclick = () => { close(); fn(); };
+  $('#no').onclick = close;
+}
+
+// ---------- screens ----------
+function shell(inner, headerRight = '') {
+  return `<header class="top"><div class="wrap">${inner.head || '<div class="grow"><b>Poker room</b></div>'}${headerRight}</div></header>
+    ${online ? '' : '<div class="offline">Not connected. Trying again…</div>'}${inner.body}`;
+}
+
+function renderNoDb() {
+  $('#app').innerHTML = `<div class="wrap"><h1>Poker room</h1><p class="muted">This page isn't linked to a database yet.</p></div>`;
+}
+
+function renderLoading() {
+  $('#app').innerHTML = `<div class="wrap"><h1>Poker room</h1><p class="muted">${online ? 'Loading the room…' : 'Connecting to the room…'}</p></div>`;
+}
+
+// first visit: whoever sets up the room becomes the coordinator
+function renderSetupRoom() {
+  $('#app').innerHTML = shell({ body: `<div class="wrap">
+    <h1>Set up the poker room</h1>
+    <p class="muted">You'll be the coordinator. You add the players, start each game and pay out pots. Everyone else just picks their name.</p>
+    <form id="sr"><label>Your name<input id="sr-name" maxlength="20" autocomplete="off" required></label>
+    <p><button class="gold" type="submit" style="width:100%">Create the room</button></p></form></div>` });
+  $('#sr').onsubmit = e => {
+    e.preventDefault();
+    const n = $('#sr-name').value.trim(); if (!n) return;
+    tx(cur => {
+      if (cur && cur.coord) throw new Error('The room was already set up by ' + cur.coord);
+      return { v: 1, coord: n, roster: [n], cfg: { buyIn: 100, sb: 1, bb: 2 }, gameNo: 0, game: null, history: [], seats: [n] };
+    }, { keepUndo: false }).then(ok => { if (ok) pick(n); });
+  };
+}
+
+function pick(n) { me = n; try { localStorage.setItem(ME_KEY, n); } catch (e) {} render(); }
+
+function renderPickName() {
+  const names = R.roster.slice().sort((a, b) => a.localeCompare(b));
+  $('#app').innerHTML = shell({ body: `<div class="wrap">
+    <h1>Who are you?</h1>
+    <p class="muted">Tap your name. Your phone remembers it.</p>
+    <div class="names">${names.map(n => `<button data-me="${esc(n)}">${esc(n)}${n === R.coord ? '<small>coordinator</small>' : ''}</button>`).join('')}</div>
+    <p class="muted" style="margin-top:18px">Not on the list? Ask ${esc(R.coord)} to add you.</p></div>` });
+  document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => pick(b.dataset.me));
+}
+
+function gameHead() {
+  const G = R.game, H = G && G.hand;
+  const left = G ? `<div class="grow"><div class="pot"><small>Game ${G.no} · started ${clock(G.started)}${H ? ` · hand ${H.no}` : ''}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
+    : `<div class="grow"><b>Poker room</b><div class="muted">${esc(me)}${isCoord() ? ' · coordinator' : ''}</div></div>`;
+  return left + (isCoord() && G ? `<button class="ghost" id="undo" ${ui.undoCount && !busy ? '' : 'disabled'}>Undo</button>` : '') + `<button class="ghost" id="menu">Menu</button>`;
+}
+
+function renderLobby() {
+  const c = isCoord();
+  const last = R.history[R.history.length - 1];
+  let body;
+  if (c) {
+    if (!ui.sel) ui.sel = (R.seats || []).filter(n => R.roster.includes(n));
+    if (!ui.cfg) ui.cfg = Object.assign({}, R.cfg);
+    const cfg = ui.cfg, sel = ui.sel;
+    const presets = [[1, 2], [2, 5], [5, 10], [10, 20], [25, 50]];
+    body = `<div class="wrap">
+      <h1>Game ${R.gameNo + 1}</h1>
+      <p class="muted">Pick who's playing, set the stakes, then start. Seats follow the order you tap.</p>
+      <h2>Players</h2>
+      <form class="row" id="addf"><input id="newname" class="grow" placeholder="Add a name" autocomplete="off" maxlength="20"><button class="gold" type="submit">Add</button></form>
+      <div class="chips" style="margin-top:10px">${R.roster.map(n => { const i = sel.indexOf(n);
+        return `<button class="chip${i >= 0 ? ' on' : ''}" data-n="${esc(n)}">${i >= 0 ? `<span class="n">${i + 1}</span>` : ''}${esc(n)}${ui.editRoster && n !== R.coord ? ' ✕' : ''}</button>`; }).join('')}</div>
+      <p><button class="ghost" id="editr">${ui.editRoster ? 'Done deleting' : 'Delete names'}</button></p>
+      ${sel.length ? `<h2>Seats (${sel.length})</h2><p class="muted">Seat 1 deals first.</p><ul class="seats">${sel.map((n, i) => `<li><span class="grow"><b>${i + 1}.</b> ${esc(n)}</span>
+        <button class="ghost" data-up="${i}" aria-label="Move ${esc(n)} up" ${i ? '' : 'disabled'}>↑</button>
+        <button class="ghost" data-dn="${i}" aria-label="Move ${esc(n)} down" ${i < sel.length - 1 ? '' : 'disabled'}>↓</button></li>`).join('')}</ul>` : ''}
+      <h2>Buy-in</h2>
+      <div class="row"><input id="buyin" type="number" inputmode="numeric" min="1" value="${cfg.buyIn}" style="max-width:140px"><span class="muted">Up to 2 rebuys of the same amount.</span></div>
+      <h2>Blinds</h2>
+      <div class="chips">${presets.map(([s, b]) => `<button class="chip${cfg.sb === s && cfg.bb === b ? ' on' : ''}" data-bl="${s},${b}">$${s} / $${b}</button>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><label class="grow">Small blind<input id="sb" type="number" inputmode="numeric" min="1" value="${cfg.sb}"></label><label class="grow">Big blind<input id="bb" type="number" inputmode="numeric" min="1" value="${cfg.bb}"></label></div>
+      <p style="margin-top:22px"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button></p>
+      ${history()}</div>`;
+  } else {
+    body = `<div class="wrap"><h1>Waiting for game ${R.gameNo + 1}</h1>
+      <p class="muted">${esc(R.coord)} will start it. This page updates by itself.</p>
+      ${last ? `<div class="result"><b>Game ${last.no}</b> ended at ${clock(last.end)}.</div>` : ''}
+      ${history()}</div>`;
+  }
+  $('#app').innerHTML = shell({ head: gameHead(), body });
+  $('#menu').onclick = menuSheet;
+  document.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => ledgerSheet(R.history[+b.dataset.hist]));
+  if (!c) return;
+  const cfg = ui.cfg;
+  $('#addf').onsubmit = e => {
+    e.preventDefault();
+    const n = $('#newname').value.trim(); if (!n) return;
+    if (R.roster.some(r => r.toLowerCase() === n.toLowerCase())) { toast(n + ' is already on the list'); return; }
+    ui.sel.push(n);
+    tx(S => { if (!S.roster.includes(n)) S.roster.push(n); }, { keepUndo: false }).then(() => $('#newname') && $('#newname').focus());
+  };
+  document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    const n = b.dataset.n;
+    if (ui.editRoster) {
+      if (n === R.coord) return;
+      ask(`Delete ${n}?`, 'They come off the list of names. Past games keep their results.', 'Delete', () => {
+        ui.sel = ui.sel.filter(x => x !== n);
+        tx(S => { S.roster = S.roster.filter(x => x !== n); }, { keepUndo: false });
+      }, true);
+      return;
+    }
+    ui.sel = ui.sel.includes(n) ? ui.sel.filter(x => x !== n) : ui.sel.concat(n);
+    render();
+  });
+  $('#editr').onclick = () => { ui.editRoster = !ui.editRoster; render(); };
+  const mv = (i, d) => { const a = ui.sel; [a[i], a[i + d]] = [a[i + d], a[i]]; render(); };
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => mv(+b.dataset.up, -1));
+  document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => mv(+b.dataset.dn, 1));
+  document.querySelectorAll('[data-bl]').forEach(b => b.onclick = () => { const [s, bb] = b.dataset.bl.split(',').map(Number); cfg.sb = s; cfg.bb = bb; render(); });
+  const num = (id, k) => $(id).onchange = () => { const v = Math.round(+$(id).value); if (v > 0) cfg[k] = v; else $(id).value = cfg[k]; };
+  num('#buyin', 'buyIn'); num('#sb', 'sb'); num('#bb', 'bb');
+  $('#start').onclick = () => {
+    if (cfg.bb < cfg.sb) { toast('Big blind should be at least the small blind'); return; }
+    if (cfg.bb > cfg.buyIn) { toast('Big blind is bigger than the buy-in'); return; }
+    const sel = ui.sel.slice(), c2 = Object.assign({}, cfg);
+    tx(S => {
+      if (S.game) throw new Error('A game is already running');
+      const G = E.newGame(sel, c2);
+      G.no = S.gameNo + 1; G.started = Date.now();
+      S.gameNo = G.no; S.game = G; S.cfg = c2; S.seats = sel;
+    }, { clearUndo: true, keepUndo: false });
+  };
+}
+
+function history() {
+  if (!R.history.length) return '';
+  return `<h2>Past games</h2><div class="stackb">${R.history.map((h, i) => ({ h, i })).reverse().map(({ h, i }) =>
+    `<button class="ghost" data-hist="${i}" style="text-align:left">Game ${h.no} · ${day(h.start)}, ${clock(h.start)} to ${clock(h.end)}</button>`).join('')}</div>`;
+}
+
+// ---------- table ----------
+function badge(H, id) {
+  if (!H) return '';
+  if (id === H.dealer && id === H.sb) return '<span class="btn d" title="Dealer and small blind">D</span>';
+  if (id === H.dealer) return '<span class="btn d" title="Dealer">D</span>';
+  if (id === H.sb) return '<span class="btn s" title="Small blind">SB</span>';
+  if (id === H.bb) return '<span class="btn b" title="Big blind">BB</span>';
+  return '<span class="btn"></span>';
+}
+
+function renderTable() {
+  const G = R.game, H = G.hand, c = G.cfg, co = isCoord(), mine = myPlayer();
+  const pv = H ? null : E.previewHand(G);
+  const shown = H || (pv && { dealer: pv.dealer, sb: pv.sb, bb: pv.bb });
+  const L = E.legal(G);
+  const pot = E.potTotal(G);
+  const cards = H ? [0, 3, 4, 5][H.runout ? 3 : H.street] : 0;
+  const canAct = L && (co || (mine && mine.id === L.id));
+
+  const rows = G.players.filter(p => !p.removed).map(p => {
+    const inH = H && H.order.includes(p.id);
+    const fold = inH && H.folded[p.id];
+    const tags = [];
+    if (p.name === me) tags.push('<span class="tag you">You</span>');
+    if (p.away) tags.push('<span class="tag away">Away</span>');
+    if (inH && H.allin[p.id]) tags.push('<span class="tag allin">All in</span>');
+    if (fold) tags.push('<span class="tag">Folded</span>');
+    if (!inH && p.stack === 0) tags.push(`<span class="tag">${p.buys <= c.maxRebuys ? 'Out of chips' : 'Out'}</span>`);
+    const bet = inH && H.bets[p.id] ? `<small>bet ${money(H.bets[p.id])}</small>` : '';
+    const buys = p.buys > 1 ? ` · ${p.buys - 1} rebuy${p.buys > 2 ? 's' : ''}` : '';
+    const tappable = co || p.name === me;
+    return `<li><button class="pl${L && L.id === p.id ? ' turn' : ''}${fold || (!inH && H) ? ' fold' : ''}" ${tappable ? `data-p="${p.id}"` : 'tabindex="-1"'}>
+      ${badge(shown, p.id)}
+      <span><span class="nm">${esc(p.name)}</span>${tags.join('')}<span class="st">${L && L.id === p.id ? 'To act' : (inH && H.acted[p.id] && !fold ? 'Acted' : '')}${buys}</span></span>
+      <span class="amt">${money(p.stack)}${bet}</span></button></li>`;
+  }).join('');
+
+  let dock = '';
+  if (!H) {
+    const err = E.canDeal(G);
+    dock = `${G.last ? `<div class="result"><b>Hand ${G.last.no}:</b> ${esc(G.last.text)}</div>` : ''}
+      ${pv ? `<p class="muted" style="margin:0 0 8px">Next: ${esc(E.P(G, pv.dealer).name)} deals. ${esc(E.P(G, pv.sb).name)} posts ${money(c.sb)}, ${esc(E.P(G, pv.bb).name)} posts ${money(c.bb)}.</p>` : `<p class="muted">${esc(err)}</p>`}
+      ${co ? `<button class="gold" id="deal" style="width:100%;min-height:62px;font-size:19px" ${pv && !busy ? '' : 'disabled'}>Deal hand ${G.handNo + 1}</button>
+      <p class="muted" style="margin:8px 0 0">Tap a player to mark them away, rebuy or remove them.</p>`
+      : `<p class="who">Waiting for ${esc(R.coord)} to deal hand ${G.handNo + 1}</p>`}`;
+  } else if (H.stage === 'showdown') {
+    const ps = E.pots(G);
+    if (ui.picks.length !== ps.length) ui.picks = ps.map(p => p.elig.length === 1 ? p.elig.slice() : []);
+    dock = `<div class="who">${H.runout ? 'All in. Deal the rest of the board.' : 'Showdown'}</div>` + (co ? `
+      <p class="muted" style="margin:2px 0 0">Tap who won each pot. Tap two or more to split.</p>
+      ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b>
+        <div class="chips" style="margin-top:8px">${pt.elig.map(id => `<button class="chip${ui.picks[i].includes(id) ? ' on' : ''}" data-pot="${i}" data-w="${id}">${esc(E.P(G, id).name)}</button>`).join('')}</div></div>`).join('')}
+      <button class="gold" id="pay" style="width:100%;min-height:58px;margin-top:10px" ${ui.picks.every(x => x.length) && !busy ? '' : 'disabled'}>Pay the winner${ps.length > 1 || ui.picks.some(x => x.length > 1) ? 's' : ''}</button>`
+      : `<p class="muted" style="margin:2px 0 0">Show your cards. ${esc(R.coord)} will pay the winner.</p>
+      ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b><div class="muted">${pt.elig.map(id => esc(E.P(G, id).name)).join(', ')}</div></div>`).join('')}`);
+  } else if (L && canAct) {
+    const callTxt = L.canCheck ? 'Check' : `Call ${money(L.toCall)}${L.callIsAllIn ? ' (all in)' : ''}`;
+    const forOther = mine && mine.id === L.id ? 'Your turn' : `Acting for ${esc(L.name)}`;
+    dock = `<div class="row"><div class="grow"><div class="who">${forOther}</div>
+      <div class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'} · stack ${money(L.stack)}</div></div></div>
+      ${ui.raise ? raisePanel(G, L, pot) : `<div class="acts">
+        <button class="red" id="a-fold" ${busy ? 'disabled' : ''}>Fold</button>
+        <button class="gold" id="a-call" ${busy ? 'disabled' : ''}>${callTxt}</button>
+        <button id="a-raise" ${L.canRaise && !busy ? '' : 'disabled'}>${L.word}${L.canRaise ? '…' : ''}</button>
+        <button id="a-allin" ${(L.callIsAllIn && !L.canCheck) || busy ? 'disabled' : ''}>All in ${money(L.stack)}</button>
+      </div>`}`;
+  } else if (L) {
+    dock = `<div class="who">Waiting for ${esc(L.name)}</div><div class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</div>`;
+  }
+
+  $('#app').innerHTML = shell({ head: gameHead(), body: `<main class="wrap">
+      ${H ? `<div class="streets">${E.STREETS.map((s, i) => `<div class="${i === H.street ? 'on' : i < H.street ? 'done' : ''}">${s}</div>`).join('')}</div>
+      <div class="board" aria-label="${cards} board cards dealt">${[0, 1, 2, 3, 4].map(i => `<div class="card${i < cards ? ' up' : ''}"></div>`).join('')}</div>` : '<div style="height:12px"></div>'}
+      <ul class="plist">${rows}</ul>
+      ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:10px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
+    </main>
+    <div class="dock"><div class="wrap">${dock}</div></div>` });
+
+  $('#undo') && ($('#undo').onclick = () => tx(null, { undo: true }));
+  $('#menu').onclick = menuSheet;
+  $('#logd') && $('#logd').addEventListener('toggle', e => { ui.showLog = e.target.open; });
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => playerSheet(b.dataset.p));
+  $('#deal') && ($('#deal').onclick = () => tx(S => { E.startHand(S.game); }));
+  // each action re-checks on fresh data that it is still this player's turn
+  const act = (type, to) => { const id = L.id, hn = H.no;
+    tx(S => { const l = E.legal(S.game); if (!l || l.id !== id || S.game.hand.no !== hn) throw new Error('The table moved on. Check and try again.'); E.act(S.game, type, to); }); };
+  $('#a-fold') && ($('#a-fold').onclick = () => act('fold'));
+  $('#a-call') && ($('#a-call').onclick = () => act(L.canCheck ? 'check' : 'call'));
+  $('#a-allin') && ($('#a-allin').onclick = () => act('allin'));
+  $('#a-raise') && ($('#a-raise').onclick = () => { ui.raise = true; ui.raiseTo = L.minTo; render(); });
+  document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.pot, id = b.dataset.w, a = ui.picks[i];
+    ui.picks[i] = a.includes(id) ? a.filter(x => x !== id) : a.concat(id);
+    render();
+  });
+  $('#pay') && ($('#pay').onclick = () => { const p = ui.picks, hn = H.no; tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('This hand was already paid'); E.award(S.game, p); }); });
+  if (ui.raise && canAct) bindRaise(L, act);
+}
+
+function raisePanel(G, L, pot) {
+  const H = G.hand;
+  const cl = v => Math.max(L.minTo, Math.min(L.maxTo, v));
+  const pre = [['Min', L.minTo], ['½ pot', cl(H.curBet + Math.round((pot + L.toCall) / 2))], ['Pot', cl(H.curBet + pot + L.toCall)], ['2×', cl(H.curBet ? H.curBet * 2 : G.cfg.bb * 2)]];
+  return `<div class="raise">
+    <div class="muted">${L.word} to (total this round). Minimum ${money(L.minTo)}, most ${money(L.maxTo)}.</div>
+    <div class="amtbox"><button id="r-m" aria-label="Less">−</button>
+      <input id="r-v" type="number" inputmode="numeric" value="${ui.raiseTo}" min="${L.minTo}" max="${L.maxTo}" aria-label="${L.word} to amount">
+      <button id="r-p" aria-label="More">+</button></div>
+    <div class="presets">${pre.map(([t, v]) => `<button data-rv="${v}">${t}<br><span class="muted">${money(v)}</span></button>`).join('')}</div>
+    <div class="acts"><button class="ghost" id="r-x">Back</button><button class="gold" id="r-go" ${busy ? 'disabled' : ''}>${L.word} to ${money(ui.raiseTo)}</button></div>
+  </div>`;
+}
+function bindRaise(L, act) {
+  const step = R.game.cfg.bb;
+  const setV = v => { ui.raiseTo = Math.max(L.minTo, Math.min(L.maxTo, Math.round(v) || L.minTo)); $('#r-v').value = ui.raiseTo; $('#r-go').textContent = `${L.word} to ${money(ui.raiseTo)}${ui.raiseTo === L.maxTo ? ' (all in)' : ''}`; };
+  $('#r-m').onclick = () => setV(ui.raiseTo - step);
+  $('#r-p').onclick = () => setV(ui.raiseTo + step);
+  $('#r-v').oninput = () => { const v = Math.round(+$('#r-v').value); if (v) { ui.raiseTo = v; $('#r-go').textContent = `${L.word} to ${money(v)}`; } };
+  $('#r-v').onchange = () => setV(+$('#r-v').value);
+  document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => setV(+b.dataset.rv));
+  $('#r-x').onclick = () => { ui.raise = false; render(); };
+  $('#r-go').onclick = () => { setV(ui.raiseTo); act('raise', ui.raiseTo); };
+  setV(ui.raiseTo);
+}
+
+function playerSheet(id) {
+  const G = R.game, p = E.P(G, id), H = G.hand, c = G.cfg, co = isCoord();
+  const inH = H && H.order.includes(id);
+  const left = c.maxRebuys - (p.buys - 1);
+  const canRe = co && !inH && p.stack === 0 && left > 0;
+  sheet(`<h3>${esc(p.name)}</h3>
+    <p class="muted">Stack ${money(p.stack)} · bought in ${p.buys}× (${money(p.buys * c.buyIn)}) · ${left} rebuy${left === 1 ? '' : 's'} left</p>
+    <div class="stackb">
+      <button class="${p.away ? 'gold' : ''}" id="s-away">${p.away ? 'Back at the table' : 'Stepped away'}</button>
+      <p class="muted" style="margin:0">${p.away ? '' : 'Away players still post blinds and fold their hands automatically.'}</p>
+      ${canRe ? `<button class="gold" id="s-re">Rebuy ${money(c.buyIn)} (${left} left)</button>` : (p.stack === 0 && left <= 0 ? '<p class="muted" style="margin:0">No rebuys left.</p>' : (!co && p.stack === 0 && left > 0 ? `<p class="muted" style="margin:0">Ask ${esc(R.coord)} for a rebuy.</p>` : ''))}
+      ${inH ? '<p class="muted" style="margin:0">Leaving the game is possible between hands.</p>' : `<button class="ghost" id="s-rm">${p.name === me ? 'Leave the game' : 'Remove from the game'}</button>`}
+      <button class="ghost" id="s-x">Close</button>
+    </div>`);
+  $('#s-x').onclick = close;
+  const away = !p.away;
+  $('#s-away').onclick = () => { close(); tx(S => E.setAway(S.game, id, away)); };
+  $('#s-re') && ($('#s-re').onclick = () => { close(); tx(S => E.rebuy(S.game, id)); });
+  $('#s-rm') && ($('#s-rm').onclick = () => ask(p.name === me ? 'Leave the game?' : `Remove ${p.name}?`, `${p.name === me ? 'You leave' : 'They leave'} with ${money(p.stack)}. It stays in the summary.`, p.name === me ? 'Leave' : 'Remove', () => tx(S => E.removePlayer(S.game, id)), true));
+}
+
+function ledgerData(G) {
+  const rows = G.players.map(p => ({ name: p.name, buys: p.buys, inv: p.buys * G.cfg.buyIn, stack: p.stack + (G.hand ? G.hand.contrib[p.id] || 0 : 0), left: p.removed }));
+  rows.forEach(r => r.net = r.stack - r.inv);
+  return { no: G.no, start: G.started, end: Date.now(), rows, hands: G.handNo, mid: !!G.hand };
+}
+function ledgerSheet(d) {
+  const tot = d.rows.reduce((s, r) => s + r.inv, 0);
+  const text = `Game ${d.no}\n` + d.rows.map(r => `${r.name}: bought in ${money(r.inv)}, has ${money(r.stack)}, ${r.net >= 0 ? '+' : '-'}${money(Math.abs(r.net))}`).join('\n');
+  sheet(`<h3>Game ${d.no} summary</h3>
+    <p class="muted">${day(d.start)} · started ${clock(d.start)} · ${d.hands} hand${d.hands === 1 ? '' : 's'} · ${money(tot)} bought in${d.mid ? ' · chips in the current pot count for whoever put them in' : ''}</p>
+    <table><thead><tr><th>Player</th><th>Buys</th><th>In</th><th>Now</th><th>Net</th></tr></thead><tbody>
+    ${d.rows.slice().sort((a, b) => b.net - a.net).map(r => `<tr><td>${esc(r.name)}${r.left ? ' <span class="tag">left</span>' : ''}</td><td>${r.buys}</td><td>${money(r.inv)}</td><td>${money(r.stack)}</td><td class="${r.net > 0 ? 'pos' : r.net < 0 ? 'neg' : ''}">${r.net > 0 ? '+' : r.net < 0 ? '−' : ''}${money(Math.abs(r.net))}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="stackb"><button id="l-cp">Copy summary</button><button class="ghost" id="l-x">Close</button></div>`);
+  $('#l-x').onclick = close;
+  $('#l-cp').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (e) { toast('Copy is not allowed here'); } };
+}
+
+function menuSheet() {
+  const G = R.game, H = G && G.hand, co = isCoord();
+  sheet(`<h3>Menu</h3>
+    <p class="muted">You are ${esc(me)}${co ? ', the coordinator' : ''}.</p>
+    <div class="stackb">
+      ${G ? '<button id="m-l">Summary: buys and who is up</button>' : ''}
+      ${co && G && !H ? `<div class="row"><label class="grow">Small blind<input id="m-sb" type="number" inputmode="numeric" value="${G.cfg.sb}"></label><label class="grow">Big blind<input id="m-bb" type="number" inputmode="numeric" value="${G.cfg.bb}"></label></div>
+      <button id="m-bl">Change blinds</button>
+      <form class="row" id="m-addf"><input id="m-name" class="grow" placeholder="New player name" maxlength="20" autocomplete="off"><button type="submit">Add</button></form>` : ''}
+      ${co && H ? '<p class="muted" style="margin:0">Blinds and new players can be changed between hands.</p>' : ''}
+      ${co && G ? `<button class="red" id="m-end">End game ${G.no}</button>` : ''}
+      <button class="ghost" id="m-who">Not ${esc(me)}? Switch name</button>
+      ${co && !G ? '<button class="ghost" id="m-reset">Reset the room</button>' : ''}
+      <button class="ghost" id="m-x">Close</button>
+    </div>`);
+  $('#m-x').onclick = close;
+  $('#m-who').onclick = () => { close(); me = ''; try { localStorage.removeItem(ME_KEY); } catch (e) {} render(); };
+  $('#m-l') && ($('#m-l').onclick = () => ledgerSheet(ledgerData(R.game)));
+  $('#m-bl') && ($('#m-bl').onclick = () => {
+    const sb = Math.round(+$('#m-sb').value), bb = Math.round(+$('#m-bb').value);
+    if (!(sb > 0 && bb >= sb)) { toast('Big blind should be at least the small blind'); return; }
+    close(); tx(S => { if (S.game.hand) throw new Error('Wait until this hand ends'); S.game.cfg.sb = sb; S.game.cfg.bb = bb; });
+  });
+  $('#m-addf') && ($('#m-addf').onsubmit = e => {
+    e.preventDefault();
+    const n = $('#m-name').value.trim(); if (!n) return;
+    if (R.game.players.some(p => !p.removed && p.name.toLowerCase() === n.toLowerCase())) { toast(n + ' is already playing'); return; }
+    close(); tx(S => { if (!S.roster.includes(n)) S.roster.push(n); E.addPlayer(S.game, n); });
+  });
+  $('#m-end') && ($('#m-end').onclick = () => ask(`End game ${G.no}?`, 'Everyone sees the final summary. Names stay saved for the next game.', 'End game', () => {
+    tx(S => { const d = ledgerData(S.game); S.history.push(d); S.history = S.history.slice(-30); S.game = null; }, { clearUndo: true, keepUndo: false })
+      .then(ok => { if (ok) ledgerSheet(R.history[R.history.length - 1]); });
+  }, true));
+  $('#m-reset') && ($('#m-reset').onclick = () => ask('Reset the room?', 'This deletes all names and past games. Someone then sets up the room again.', 'Reset', () => {
+    tx(null, { reset: true, clearUndo: true, keepUndo: false });
+  }, true));
+}
+
+let lastEndSeen;
+function render() {
+  if (R === 'nodb') return renderNoDb();
+  if (R === undefined) return renderLoading();
+  if (!R || !R.coord) return renderSetupRoom();
+  if (!me || !R.roster.includes(me)) return renderPickName();
+  // tell everyone when a game just ended
+  const h = R.history[R.history.length - 1];
+  if (lastEndSeen === undefined) lastEndSeen = h ? h.end : 0;
+  else if (h && h.end !== lastEndSeen) { lastEndSeen = h.end; if (!R.game && !isCoord()) setTimeout(() => ledgerSheet(h)); }
+  if (!R.game) { ui.raise = false; return renderLobby(); }
+  ui.sel = null; ui.cfg = null;
+  renderTable();
+}
+
+connect();
+window.__poker = { get R() { return R; }, get me() { return me; }, render };
+}
+
+</script>
+</body>
+</html>

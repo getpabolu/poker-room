@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": true,
+        ".write": "newData.child('rev').val() === (data.exists() ? data.child('rev').val() + 1 : 1)",
+        ".validate": "newData.hasChildren(['rev', 'state'])"
+      }
+    }
+  }
+}
