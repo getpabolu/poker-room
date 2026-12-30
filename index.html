@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poker room</title>
-<meta name="claude:search" content="A shared room for a home Texas hold'em game played with real cards and no chips. Everyone opens the same link and taps their name; the coordinator starts numbered games, and each player taps fold, check, call or raise on their own phone while the page rotates the dealer and blinds, keeps the pot and side pots, and pays the winner.">
+<meta name="claude:search" content="A shared room for a home Texas hold'em game played with real cards and no chips. Everyone opens the same link and taps their name; the coordinator starts numbered games, and each player taps fold, check, call or raise on their own phone while the page rotates the dealer and blinds, keeps the pot and side pots, reads actions aloud, works out the best hand and pays the winner.">
 <style>
 :root{color-scheme:dark;--felt:#0e3b2c;--felt2:#145039;--rail:#0a2a1f;--ink:#f4f7f2;--dim:#a9c2b4;--gold:#f5c542;--red:#ef5350;--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;min-width:0}
@@ -75,6 +75,20 @@ header.top .wrap{display:flex;align-items:center;gap:8px;padding-block:8px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}
 th:first-child,td:first-child{text-align:left}
+.pc{display:inline-grid;place-items:center;width:42px;height:60px;border-radius:7px;background:#fff;color:#111;font-weight:800;font-size:17px;border:2px solid #fff}
+.pc.red{color:#c62828}
+.pc.sm{width:30px;height:40px;font-size:13px;border-radius:5px;margin-right:3px}
+.pc.empty{background:transparent;border:2px dashed rgba(255,255,255,.25)}
+button.board{background:transparent;width:100%;min-height:64px;padding:0;margin:8px 0 4px}
+.center{text-align:center;margin:0 0 8px}
+.shown{display:flex;align-items:center;flex-wrap:wrap;margin-top:4px}
+.hn{font-size:13px;color:var(--gold);font-weight:700;margin-left:4px}
+.slots{display:flex;gap:6px;justify-content:center;margin:8px 0 12px}
+.deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.dk{min-height:44px;background:#fff;color:#111;font-size:17px;font-weight:800;border:3px solid transparent}
+.dk.red{color:#c62828}
+.dk.on{border-color:var(--gold);background:#fff6d6}
+.dk:disabled{opacity:.25}
 .names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .names button{min-height:72px;font-size:19px;background:var(--felt2);display:grid;place-content:center}
 .names small{font-size:12px;color:var(--gold);font-weight:600}
@@ -362,6 +376,105 @@ function addPlayer(G, name) {
 
 const Engine = { STREETS, newGame, canDeal, previewHand, startHand, legal, act, pots, potTotal, award, rebuy, setAway, removePlayer, addPlayer, P };
 
+// ---- Cards and hand ranking ----
+const RANKS = '23456789TJQKA', SUITS = 'shdc';
+const validCard = c => typeof c === 'string' && c.length === 2 && RANKS.includes(c[0]) && SUITS.includes(c[1]);
+const HAND_NAMES = ['High card', 'Pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush'];
+const RANK_WORD = { 14: 'aces', 13: 'kings', 12: 'queens', 11: 'jacks', 10: 'tens', 9: 'nines', 8: 'eights', 7: 'sevens', 6: 'sixes', 5: 'fives', 4: 'fours', 3: 'threes', 2: 'twos' };
+const HIGH_WORD = { 14: 'ace', 13: 'king', 12: 'queen', 11: 'jack', 10: 'ten', 9: 'nine', 8: 'eight', 7: 'seven', 6: 'six', 5: 'five', 4: 'four', 3: 'three', 2: 'two' };
+
+function score5(cs) {
+  const v = cs.map(c => RANKS.indexOf(c[0]) + 2).sort((a, b) => b - a);
+  const flush = cs.every(c => c[1] === cs[0][1]);
+  const uniq = [...new Set(v)];
+  let straightHigh = 0;
+  if (uniq.length === 5) {
+    if (v[0] - v[4] === 4) straightHigh = v[0];
+    else if (v.join() === '14,5,4,3,2') straightHigh = 5; // A-2-3-4-5
+  }
+  const cnt = {}; v.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+  const groups = Object.entries(cnt).map(([r, n]) => [n, +r]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  const byGroup = groups.map(g => g[1]);
+  if (straightHigh && flush) return [8, straightHigh];
+  if (groups[0][0] === 4) return [7, ...byGroup];
+  if (groups[0][0] === 3 && groups[1][0] === 2) return [6, ...byGroup];
+  if (flush) return [5, ...v];
+  if (straightHigh) return [4, straightHigh];
+  if (groups[0][0] === 3) return [3, ...byGroup];
+  if (groups[0][0] === 2 && groups[1][0] === 2) return [2, ...byGroup];
+  if (groups[0][0] === 2) return [1, ...byGroup];
+  return [0, ...v];
+}
+const cmpScore = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+function bestHand(cards) {
+  let best = null;
+  const n = cards.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+    const s = score5([cards[a], cards[b], cards[c], cards[d], cards[e]]);
+    if (!best || cmpScore(s, best) > 0) best = s;
+  }
+  return best;
+}
+function handName(s) {
+  const [cat, a, b] = s;
+  if (cat === 8) return a === 14 ? 'Royal flush' : `Straight flush, ${HIGH_WORD[a]} high`;
+  if (cat === 7) return `Four ${RANK_WORD[a]}`;
+  if (cat === 6) return `Full house, ${RANK_WORD[a]} full of ${RANK_WORD[b]}`;
+  if (cat === 5) return `Flush, ${HIGH_WORD[a]} high`;
+  if (cat === 4) return `Straight, ${HIGH_WORD[a]} high`;
+  if (cat === 3) return `Three ${RANK_WORD[a]}`;
+  if (cat === 2) return `Two pair, ${RANK_WORD[a]} and ${RANK_WORD[b]}`;
+  if (cat === 1) return `Pair of ${RANK_WORD[a]}`;
+  return `${HIGH_WORD[a][0].toUpperCase() + HIGH_WORD[a].slice(1)} high`;
+}
+
+function boardMax(H) { return H.stage === 'showdown' ? 5 : [0, 3, 4, 5][H.street]; }
+function usedCards(H, exceptPid, exceptBoard) {
+  const u = new Set(exceptBoard ? [] : (H.board || []));
+  Object.entries(H.shown || {}).forEach(([id, cs]) => { if (id !== exceptPid) cs.forEach(c => u.add(c)); });
+  return u;
+}
+function setBoard(G, cards) {
+  const H = G.hand; if (!H) throw new Error('No hand running');
+  if (!cards.every(validCard)) throw new Error('Unknown card');
+  if (new Set(cards).size !== cards.length) throw new Error('A card is picked twice');
+  if (cards.length > boardMax(H)) throw new Error(`Only ${boardMax(H)} board cards so far`);
+  const used = usedCards(H, null, true);
+  if (cards.some(c => used.has(c))) throw new Error('That card is already in a shown hand');
+  H.board = cards.slice();
+  H.log.push(cards.length ? `Board: ${cards.map(cardText).join(' ')}` : 'Board cleared');
+}
+function setShown(G, id, cards) {
+  const H = G.hand; if (!H || !H.order.includes(id)) throw new Error('Not in this hand');
+  if (H.folded[id]) throw new Error('This player folded');
+  if (cards.length && cards.length !== 2) throw new Error('Pick 2 cards');
+  if (!cards.every(validCard) || new Set(cards).size !== cards.length) throw new Error('Pick 2 different cards');
+  const used = usedCards(H, id, false);
+  if (cards.some(c => used.has(c))) throw new Error('That card is already used');
+  H.shown = H.shown || {};
+  if (cards.length) H.shown[id] = cards.slice(); else delete H.shown[id];
+  if (cards.length) H.log.push(`${P(G, id).name} shows ${cards.map(cardText).join(' ')}`);
+}
+const SUIT_SYM = { s: '♠', h: '♥', d: '♦', c: '♣' };
+function cardText(c) { return (c[0] === 'T' ? '10' : c[0]) + SUIT_SYM[c[1]]; }
+
+// who wins each pot from the cards entered; null for a pot that can't be worked out yet
+function suggest(G) {
+  const H = G.hand; if (!H || H.stage !== 'showdown') return null;
+  const board = H.board || [];
+  const hands = {};
+  H.order.forEach(id => { const s = (H.shown || {})[id]; if (s && board.length === 5) { const sc = bestHand(board.concat(s)); hands[id] = { score: sc, name: handName(sc) }; } });
+  const pots = E_pots(G).map(pt => {
+    if (pt.elig.length === 1) return { winners: pt.elig.slice(), ready: true };
+    if (!pt.elig.every(id => hands[id])) return { winners: [], ready: false };
+    let best = null, w = [];
+    pt.elig.forEach(id => { const c = best ? cmpScore(hands[id].score, best) : 1; if (c > 0) { best = hands[id].score; w = [id]; } else if (c === 0) w.push(id); });
+    return { winners: w, ready: true };
+  });
+  return { hands, pots };
+}
+const E_pots = G => pots(G);
+Object.assign(Engine, { RANKS, SUITS, validCard, bestHand, handName, score5, cmpScore, setBoard, setShown, suggest, cardText, boardMax, usedCards });
 </script>
 <script>
 {
@@ -419,7 +532,9 @@ async function tx(fn, opts = {}) {
         if (opts.keepUndo !== false && cur && cur.state) { undo.push(cur.state); undo = undo.slice(-20); }
       }
       if (opts.clearUndo) undo = [];
-      const body = { rev: ((cur && cur.rev) || 0) + 1, state: JSON.stringify(next), undo: JSON.stringify(undo), at: Date.now() };
+      const rev = ((cur && cur.rev) || 0) + 1;
+      if (next && typeof next === 'object') next._rev = rev; // lets phones ignore a late, older update
+      const body = { rev, state: JSON.stringify(next), undo: JSON.stringify(undo), at: Date.now() };
       const w = await fetch(ROOM_URL, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
       if (w.ok) {
         R = next; lastStr = body.state; ui.raise = false; ui.picks = []; ui.undoCount = undo.length;
@@ -437,7 +552,9 @@ async function tx(fn, opts = {}) {
 let lastStr = {};
 function setRemote(str) {
   if (str === lastStr) return; // nothing changed: keep the page as it is
-  try { R = str ? JSON.parse(str) : null; lastStr = str; } catch (e) { return; }
+  let n; try { n = str ? JSON.parse(str) : null; } catch (e) { return; }
+  if (n && R && typeof R === 'object' && R._rev && n._rev && n._rev < R._rev) return; // older than what we show
+  R = n; lastStr = str;
   if (R && R.game && R.game.hand && R.game.hand.stage === 'showdown') {
     const n = E.pots(R.game).length; if (ui.picks.length !== n) ui.picks = [];
   }
@@ -490,6 +607,67 @@ function ask(title, text, okLabel, fn, danger) {
   $('#no').onclick = close;
 }
 
+
+// ---------- announcements (coordinator phone reads actions aloud) ----------
+const SAY_KEY = 'pokerRoom.say';
+let sayOn = false; try { sayOn = localStorage.getItem(SAY_KEY) === '1'; } catch (e) {}
+let heard = null; // what has been announced already: {hand, n, last}
+function speak(text) {
+  try {
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text.replace(/\$(\d+)/g, '$1 dollars').replace(/—/g, ''));
+    u.rate = 1.05; window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function announce() {
+  if (!R || !R.game) { heard = null; return; }
+  const G = R.game, H = G.hand;
+  const now = { hand: H ? H.no : 0, n: H ? H.log.length : 0, last: G.last ? G.last.no + ':' + G.last.text : '' };
+  const prev = heard; heard = now;
+  if (!prev || !sayOn || !isCoord()) return;
+  const lines = [];
+  if (now.last !== prev.last && G.last) {
+    // the hand just ended: read the actions we haven't read yet, then the result
+    if (prev.hand === G.last.no && G.last.log) G.last.log.slice(prev.n).forEach(l => { if (!/ wins? \$|won \$/.test(l)) lines.push(l); });
+    lines.push(G.last.text);
+  }
+  if (H) {
+    const from = prev.hand === now.hand ? prev.n : 0;
+    if (from === 0) lines.push(`Hand ${H.no}`);
+    H.log.slice(from).forEach(l => lines.push(l));
+    const L = E.legal(G);
+    if (L && (now.n !== prev.n || now.hand !== prev.hand)) lines.push(`${L.name} to act`);
+  }
+  lines.forEach(speak);
+}
+
+// ---------- card picker ----------
+function cardHtml(c, small) {
+  const red = c[1] === 'h' || c[1] === 'd';
+  return `<span class="pc${red ? ' red' : ''}${small ? ' sm' : ''}">${esc(E.cardText(c))}</span>`;
+}
+function pickCards(title, max, exact, start, used, onSave) {
+  let sel = start.slice();
+  const draw = () => {
+    sheet(`<h3>${esc(title)}</h3>
+      <p class="muted">${exact ? `Tap ${max} cards.` : `Tap up to ${max} cards.`} Tap again to remove.</p>
+      <div class="slots">${Array.from({ length: max }, (_, i) => sel[i] ? cardHtml(sel[i]) : '<span class="pc empty"></span>').join('')}</div>
+      <div class="deck">${E.RANKS.split('').reverse().map(r => 'shdc'.split('').map(su => { const c = r + su; const on = sel.includes(c), dis = used.has(c);
+        return `<button class="dk${su === 'h' || su === 'd' ? ' red' : ''}${on ? ' on' : ''}" data-c="${c}" ${dis ? 'disabled' : ''} aria-label="${esc(E.cardText(c))}">${esc(E.cardText(c))}</button>`; }).join('')).join('')}</div>
+      <div class="acts"><button class="ghost" id="pk-x">Cancel</button><button class="gold" id="pk-ok" ${exact && sel.length && sel.length !== max ? 'disabled' : ''}>Save</button></div>
+      ${start.length ? '<p><button class="ghost" id="pk-clr" style="width:100%">Clear</button></p>' : ''}`);
+    document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const c = b.dataset.c;
+      if (sel.includes(c)) sel = sel.filter(x => x !== c); else if (sel.length < max) sel.push(c); else { sel[max - 1] = c; }
+      draw();
+    });
+    $('#pk-x').onclick = close;
+    $('#pk-ok').onclick = () => { close(); onSave(sel); };
+    $('#pk-clr') && ($('#pk-clr').onclick = () => { close(); onSave([]); });
+  };
+  draw();
+}
+
 // ---------- screens ----------
 function shell(inner, headerRight = '') {
   return `<header class="top"><div class="wrap">${inner.head || '<div class="grow"><b>Poker room</b></div>'}${headerRight}</div></header>
@@ -537,7 +715,7 @@ function gameHead() {
   const G = R.game, H = G && G.hand;
   const left = G ? `<div class="grow"><div class="pot"><small>Game ${G.no} · started ${clock(G.started)}${H ? ` · hand ${H.no}` : ''}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
     : `<div class="grow"><b>Poker room</b><div class="muted">${esc(me)}${isCoord() ? ' · coordinator' : ''}</div></div>`;
-  return left + (isCoord() && G ? `<button class="ghost" id="undo" ${ui.undoCount && !busy ? '' : 'disabled'}>Undo</button>` : '') + `<button class="ghost" id="menu">Menu</button>`;
+ return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '') + (isCoord() && G ? `<button class="ghost" id="undo" ${ui.undoCount && !busy ? '' : 'disabled'}>Undo</button>` : '') + `<button class="ghost" id="menu">Menu</button>`;
 }
 
 function renderLobby() {
@@ -642,6 +820,7 @@ function renderTable() {
   const pot = E.potTotal(G);
   const cards = H ? [0, 3, 4, 5][H.runout ? 3 : H.street] : 0;
   const canAct = L && (co || (mine && mine.id === L.id));
+  const sug = H && H.stage === 'showdown' ? E.suggest(G) : null;
 
   const rows = G.players.filter(p => !p.removed).map(p => {
     const inH = H && H.order.includes(p.id);
@@ -657,7 +836,7 @@ function renderTable() {
     const tappable = co || p.name === me;
     return `<li><button class="pl${L && L.id === p.id ? ' turn' : ''}${fold || (!inH && H) ? ' fold' : ''}" ${tappable ? `data-p="${p.id}"` : 'tabindex="-1"'}>
       ${badge(shown, p.id)}
-      <span><span class="nm">${esc(p.name)}</span>${tags.join('')}<span class="st">${L && L.id === p.id ? 'To act' : (inH && H.acted[p.id] && !fold ? 'Acted' : '')}${buys}</span></span>
+      <span><span class="nm">${esc(p.name)}</span>${tags.join('')}<span class="st">${L && L.id === p.id ? 'To act' : (inH && H.acted[p.id] && !fold && H.stage !== 'showdown' ? 'Acted' : '')}${buys}</span>${inH && H.shown && H.shown[p.id] ? `<span class="shown">${H.shown[p.id].map(c => cardHtml(c, true)).join('')}${sug && sug.hands[p.id] ? ` <span class="hn">${esc(sug.hands[p.id].name)}</span>` : ''}</span>` : ''}</span>
       <span class="amt">${money(p.stack)}${bet}</span></button></li>`;
   }).join('');
 
@@ -671,13 +850,23 @@ function renderTable() {
       : `<p class="who">Waiting for ${esc(R.coord)} to deal hand ${G.handNo + 1}</p>`}`;
   } else if (H.stage === 'showdown') {
     const ps = E.pots(G);
-    if (ui.picks.length !== ps.length) ui.picks = ps.map(p => p.elig.length === 1 ? p.elig.slice() : []);
-    dock = `<div class="who">${H.runout ? 'All in. Deal the rest of the board.' : 'Showdown'}</div>` + (co ? `
-      <p class="muted" style="margin:2px 0 0">Tap who won each pot. Tap two or more to split.</p>
+    if (ui.picks.length !== ps.length) { ui.picks = ps.map(p => p.elig.length === 1 ? p.elig.slice() : []); ui.picksAuto = true; }
+    const sugKey = JSON.stringify(sug.pots);
+    if (ui.picksAuto && sug.pots.every(p => p.ready) && ui.sugKey !== sugKey) { ui.picks = sug.pots.map(p => p.winners.slice()); }
+    ui.sugKey = sugKey;
+    const live = H.order.filter(id => !H.folded[id]);
+    const showBtns = live.filter(id => co || (mine && mine.id === id)).map(id => `<button class="chip" data-show="${id}">${(H.shown || {})[id] ? 'Change' : 'Enter'} ${esc(E.P(G, id).name)}'s cards</button>`).join('');
+    const needBoard = (H.board || []).length < 5;
+    const best = sug.pots.every(p => p.ready) && !needBoard ? sug.pots.map((p, i) => `${i ? 'Side pot ' + i : 'Main pot'}: ${p.winners.map(id => esc(E.P(G, id).name) + (sug.hands[id] ? ' (' + esc(sug.hands[id].name) + ')' : '')).join(' and ')}`).join('<br>') : '';
+    dock = `<div class="who">${H.runout ? 'All in. Deal the rest of the board.' : 'Showdown'}</div>
+      <p class="muted" style="margin:2px 0 8px">${needBoard ? (co ? 'Tap the board to enter all 5 cards, then enter the cards each player shows.' : 'Show your cards.') : 'Enter the cards each player shows, and the app works out the best hand.'}</p>
+      ${showBtns ? `<div class="chips">${showBtns}</div>` : ''}
+      ${best ? `<div class="result" style="margin:10px 0 0"><b>Best hand</b><br>${best}</div>` : ''}` + (co ? `
+      <p class="muted" style="margin:10px 0 0">${best ? 'Check the winners below, then pay.' : 'Tap who won each pot. Tap two or more to split.'}</p>
       ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b>
         <div class="chips" style="margin-top:8px">${pt.elig.map(id => `<button class="chip${ui.picks[i].includes(id) ? ' on' : ''}" data-pot="${i}" data-w="${id}">${esc(E.P(G, id).name)}</button>`).join('')}</div></div>`).join('')}
       <button class="gold" id="pay" style="width:100%;min-height:58px;margin-top:10px" ${ui.picks.every(x => x.length) && !busy ? '' : 'disabled'}>Pay the winner${ps.length > 1 || ui.picks.some(x => x.length > 1) ? 's' : ''}</button>`
-      : `<p class="muted" style="margin:2px 0 0">Show your cards. ${esc(R.coord)} will pay the winner.</p>
+      : `<p class="muted" style="margin:8px 0 0">${esc(R.coord)} will pay the winner.</p>
       ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b><div class="muted">${pt.elig.map(id => esc(E.P(G, id).name)).join(', ')}</div></div>`).join('')}`);
   } else if (L && canAct) {
     const callTxt = L.canCheck ? 'Check' : `Call ${money(L.toCall)}${L.callIsAllIn ? ' (all in)' : ''}`;
@@ -696,7 +885,8 @@ function renderTable() {
 
   $('#app').innerHTML = shell({ head: gameHead(), body: `<main class="wrap">
       ${H ? `<div class="streets">${E.STREETS.map((s, i) => `<div class="${i === H.street ? 'on' : i < H.street ? 'done' : ''}">${s}</div>`).join('')}</div>
-      <div class="board" aria-label="${cards} board cards dealt">${[0, 1, 2, 3, 4].map(i => `<div class="card${i < cards ? ' up' : ''}"></div>`).join('')}</div>` : '<div style="height:12px"></div>'}
+      <${co ? 'button id="board-edit"' : 'div'} class="board" aria-label="Board cards${co ? ', tap to enter' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i]) : `<span class="card${i < cards ? ' up' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>
+      ${co && cards > (H.board || []).length ? '<p class="muted center">Tap the board to enter the cards</p>' : ''}` : '<div style="height:12px"></div>'}
       <ul class="plist">${rows}</ul>
       ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:10px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </main>
@@ -707,6 +897,15 @@ function renderTable() {
   $('#logd') && $('#logd').addEventListener('toggle', e => { ui.showLog = e.target.open; });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => playerSheet(b.dataset.p));
   $('#deal') && ($('#deal').onclick = () => tx(S => { E.startHand(S.game); }));
+  $('#board-edit') && ($('#board-edit').onclick = () => {
+    const max = E.boardMax(H), hn = H.no;
+    if (!max) { toast('No board cards before the flop'); return; }
+    pickCards('Board cards', max, false, H.board || [], E.usedCards(H, null, true), cs => tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('That hand is over'); E.setBoard(S.game, cs); }));
+  });
+  document.querySelectorAll('[data-show]').forEach(b => b.onclick = () => {
+    const id = b.dataset.show, hn = H.no;
+    pickCards(`${E.P(G, id).name}'s cards`, 2, true, (H.shown || {})[id] || [], E.usedCards(H, id, false), cs => tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('That hand is over'); E.setShown(S.game, id, cs); }));
+  });
   // each action re-checks on fresh data that it is still this player's turn
   const act = (type, to) => { const id = L.id, hn = H.no;
     tx(S => { const l = E.legal(S.game); if (!l || l.id !== id || S.game.hand.no !== hn) throw new Error('The table moved on. Check and try again.'); E.act(S.game, type, to); }); };
@@ -717,6 +916,7 @@ function renderTable() {
   document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
     const i = +b.dataset.pot, id = b.dataset.w, a = ui.picks[i];
     ui.picks[i] = a.includes(id) ? a.filter(x => x !== id) : a.concat(id);
+    ui.picksAuto = false;
     render();
   });
   $('#pay') && ($('#pay').onclick = () => { const p = ui.picks, hn = H.no; tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('This hand was already paid'); E.award(S.game, p); }); });
@@ -798,12 +998,18 @@ function menuSheet() {
       <button id="m-bl">Change blinds</button>
       <form class="row" id="m-addf"><input id="m-name" class="grow" placeholder="New player name" maxlength="20" autocomplete="off"><button type="submit">Add</button></form>` : ''}
       ${co && H ? '<p class="muted" style="margin:0">Blinds and new players can be changed between hands.</p>' : ''}
+      ${co ? `<button id="m-say">${sayOn ? 'Stop reading actions aloud' : 'Read every action aloud on this phone'}</button>` : ''}
       ${co && G ? `<button class="red" id="m-end">End game ${G.no}</button>` : ''}
       <button class="ghost" id="m-who">Not ${esc(me)}? Switch name</button>
       ${co && !G ? '<button class="ghost" id="m-reset">Reset the room</button>' : ''}
       <button class="ghost" id="m-x">Close</button>
     </div>`);
   $('#m-x').onclick = close;
+  $('#m-say') && ($('#m-say').onclick = () => {
+    sayOn = !sayOn; try { localStorage.setItem(SAY_KEY, sayOn ? '1' : '0'); } catch (e) {}
+    if (sayOn) { if (!window.speechSynthesis) toast('This browser cannot read aloud'); speak('Announcements on'); } else { try { speechSynthesis.cancel(); } catch (e) {} }
+    close(); render();
+  });
   $('#m-who').onclick = () => { close(); me = ''; try { localStorage.removeItem(ME_KEY); } catch (e) {} render(); };
   $('#m-l') && ($('#m-l').onclick = () => ledgerSheet(ledgerData(R.game)));
   $('#m-bl') && ($('#m-bl').onclick = () => {
@@ -836,6 +1042,7 @@ function render() {
   const h = R.history[R.history.length - 1];
   if (lastEndSeen === undefined) lastEndSeen = h ? h.end : 0;
   else if (h && h.end !== lastEndSeen) { lastEndSeen = h.end; if (!R.game && !isCoord()) setTimeout(() => ledgerSheet(h)); }
+  announce();
   if (!R.game) { ui.raise = false; return renderLobby(); }
   ui.sel = null; ui.cfg = null;
   renderTable();
