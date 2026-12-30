@@ -542,6 +542,8 @@ const ME_SUFFIX = ROOM === 'main' ? '' : '.' + ROOM;
 const ROOM_URL = DB + '/rooms/' + ROOM + '.json';
 const STATE_URL = DB + '/rooms/' + ROOM + '/state.json';
 const ME_KEY = 'pokerRoom.me' + ME_SUFFIX;
+const COORD_KEY = 'pokerRoom.coord' + ME_SUFFIX; // this phone runs the game
+const NOT_PLAYING = '__none__';
 
 const E = Engine;
 const $ = s => document.querySelector(s);
@@ -554,10 +556,15 @@ let R;            // room state from the database; undefined = loading, null = e
 let online = false;
 let busy = false;
 let me = '';
-try { me = localStorage.getItem(ME_KEY) || ''; } catch (e) {}
+let iAmCoord = false;
+try { me = localStorage.getItem(ME_KEY) || ''; iAmCoord = localStorage.getItem(COORD_KEY) === '1'; } catch (e) {}
 const ui = { raise: false, raiseTo: 0, picks: [], showLog: false, sel: null, cfg: null, editRoster: false };
 
-const isCoord = () => R && me && me === R.coord;
+// the coordinator is a role on one phone, not a seat; they may also be one of the players (R.coordAs)
+const isCoord = () => !!(R && iAmCoord);
+const coordName = () => (R && R.coordAs) || 'the coordinator';
+const meLabel = () => me && me !== NOT_PLAYING ? me : 'Coordinator';
+function setCoord(v) { iAmCoord = v; try { v ? localStorage.setItem(COORD_KEY, '1') : localStorage.removeItem(COORD_KEY); } catch (e) {} }
 const myPlayer = () => R && R.game && R.game.players.find(p => p.name === me && !p.removed);
 
 // ---------- database ----------
@@ -775,16 +782,16 @@ function renderLoading() {
 function renderSetupRoom() {
   $('#app').innerHTML = shell({ body: `<div class="wrap">
     <h1>Set up the poker room</h1>
-    <p class="muted">You'll be the coordinator. You add the players, start each game and pay out pots. Everyone else just picks their name.</p>
-    <form id="sr"><label>Your name<input id="sr-name" maxlength="20" autocomplete="off" required></label>
+    <p class="muted">You'll run the game from this phone: add players, start each game, deal and pay out. Running the game doesn't give you a seat.</p>
+    <form id="sr"><label>Are you playing too? Your player name<input id="sr-name" maxlength="20" autocomplete="off" placeholder="Leave empty if you're not playing"></label>
     <p><button class="gold" type="submit" style="width:100%">Create the room</button></p></form></div>` });
   $('#sr').onsubmit = e => {
     e.preventDefault();
-    const n = $('#sr-name').value.trim(); if (!n) return;
+    const n = $('#sr-name').value.trim();
     tx(cur => {
-      if (cur && cur.coord) throw new Error('The room was already set up by ' + cur.coord);
-      return { v: 1, coord: n, roster: [n], cfg: { buyIn: 100, sb: 1, bb: 2 }, gameNo: 0, game: null, history: [], seats: [n] };
-    }, { keepUndo: false }).then(ok => { if (ok) pick(n); });
+      if (cur && cur.coord) throw new Error('The room was already set up');
+      return { v: 2, coord: true, coordAs: n || null, roster: n ? [n] : [], cfg: { buyIn: 100, sb: 1, bb: 2, maxBuys: 3 }, gameNo: 0, game: null, history: [], seats: n ? [n] : [] };
+    }, { keepUndo: false }).then(ok => { if (ok) { setCoord(true); pick(n || NOT_PLAYING); } });
   };
 }
 
@@ -795,15 +802,30 @@ function renderPickName() {
   $('#app').innerHTML = shell({ body: `<div class="wrap">
     <h1>Who are you?</h1>
     <p class="muted">Tap your name. Your phone remembers it.</p>
-    <div class="names">${names.map(n => `<button data-me="${esc(n)}">${esc(n)}${n === R.coord ? '<small>coordinator</small>' : ''}</button>`).join('')}</div>
-    <p class="muted" style="margin-top:18px">Not on the list? Ask ${esc(R.coord)} to add you.</p></div>` });
+    <div class="names">${names.map(n => `<button data-me="${esc(n)}">${esc(n)}${n === R.coordAs ? '<small>coordinator</small>' : ''}</button>`).join('')}</div>
+    <p class="muted" style="margin-top:18px">Not on the list? Ask ${esc(coordName())} to add you.</p>
+    <p><button class="ghost" id="i-coord" style="width:100%">I'm running the game</button></p></div>` });
   document.querySelectorAll('[data-me]').forEach(b => b.onclick = () => pick(b.dataset.me));
+  $('#i-coord').onclick = () => ask('Run the game from this phone?', 'Only the person running the game should do this. It gives this phone the deal, pay and undo controls.', 'Yes, I run the game', () => { setCoord(true); pick(R.coordAs && R.roster.includes(R.coordAs) ? R.coordAs : ''); });
+}
+
+// the coordinator says whether they also play, and as whom
+function renderCoordWho() {
+  const names = R.roster.slice().sort((a, b) => a.localeCompare(b));
+  $('#app').innerHTML = shell({ body: `<div class="wrap">
+    <h1>Are you playing too?</h1>
+    <p class="muted">You run the game from this phone. If you also play, tap your name so your seat is at the bottom and you act on your turn.</p>
+    <div class="names">${names.map(n => `<button data-as="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <p><button class="ghost" id="as-none" style="width:100%">I'm not playing</button></p></div>` });
+  const choose = n => tx(S => { S.coordAs = n === NOT_PLAYING ? null : n; S.v = 2; }, { keepUndo: false }).then(ok => { if (ok) pick(n); });
+  document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => choose(b.dataset.as));
+  $('#as-none').onclick = () => choose(NOT_PLAYING);
 }
 
 function gameHead() {
   const G = R.game, H = G && G.hand;
   const left = G ? `<div class="grow"><div class="pot"><small>Game ${G.no} · started ${clock(G.started)}${H ? ` · hand ${H.no}` : ''}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
-    : `<div class="grow"><b>Poker room</b><div class="muted">${esc(me)}${isCoord() ? ' · coordinator' : ''}</div></div>`;
+    : `<div class="grow"><b>Poker room</b><div class="muted">${isCoord() ? (me && me !== NOT_PLAYING ? esc(me) + ' · running the game' : 'Running the game') : esc(me)}</div></div>`;
   return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '');
 }
 
@@ -822,7 +844,7 @@ function renderLobby() {
       <h2>Players</h2>
       <form class="row" id="addf"><input id="newname" class="grow" placeholder="Add a name" autocomplete="off" maxlength="20"><button class="gold" type="submit">Add</button></form>
       <div class="chips" style="margin-top:10px">${R.roster.map(n => { const i = sel.indexOf(n);
-        return `<button class="chip${i >= 0 ? ' on' : ''}" data-n="${esc(n)}">${i >= 0 ? `<span class="n">${i + 1}</span>` : ''}${esc(n)}${ui.editRoster && n !== R.coord ? ' ✕' : ''}</button>`; }).join('')}</div>
+        return `<button class="chip${i >= 0 ? ' on' : ''}" data-n="${esc(n)}">${i >= 0 ? `<span class="n">${i + 1}</span>` : ''}${esc(n)}${ui.editRoster ? ' ✕' : ''}</button>`; }).join('')}</div>
       <p><button class="ghost" id="editr">${ui.editRoster ? 'Done deleting' : 'Delete names'}</button></p>
       ${sel.length ? `<h2>Seats (${sel.length})</h2><p class="muted">Seat 1 deals first.</p><ul class="seats">${sel.map((n, i) => `<li><span class="grow"><b>${i + 1}.</b> ${esc(n)}</span>
         <button class="ghost" data-up="${i}" aria-label="Move ${esc(n)} up" ${i ? '' : 'disabled'}>↑</button>
@@ -839,7 +861,7 @@ function renderLobby() {
       <div class="dock"><div class="wrap"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button>${utilBar(false)}</div></div>`;
   } else {
     body = `<div class="wrap"><h1>Waiting for game ${R.gameNo + 1}</h1>
-      <p class="muted">${esc(R.coord)} will start it. This page updates by itself.</p>
+      <p class="muted">${esc(coordName()[0].toUpperCase() + coordName().slice(1))} will start it. This page updates by itself.</p>
       ${last ? `<div class="result"><b>Game ${last.no}</b> ended at ${clock(last.end)}.</div>` : ''}
       ${history()}</div>
       <div class="dock"><div class="wrap">${utilBar(false)}</div></div>`;
@@ -859,7 +881,6 @@ function renderLobby() {
   document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
     const n = b.dataset.n;
     if (ui.editRoster) {
-      if (n === R.coord) return;
       ask(`Delete ${n}?`, 'They come off the list of names. Past games keep their results.', 'Delete', () => {
         ui.sel = ui.sel.filter(x => x !== n);
         tx(S => { S.roster = S.roster.filter(x => x !== n); }, { keepUndo: false });
@@ -962,7 +983,7 @@ function renderTable() {
       ${pv ? `<p class="muted" style="margin:0 0 8px">Next: ${esc(E.P(G, pv.dealer).name)} deals. ${esc(E.P(G, pv.sb).name)} posts ${money(c.sb)}, ${esc(E.P(G, pv.bb).name)} posts ${money(c.bb)}.</p>` : `<p class="muted">${esc(err)}</p>`}
       ${co ? `<button class="gold" id="deal" style="width:100%;min-height:62px;font-size:19px" ${pv && !busy ? '' : 'disabled'}>Deal hand ${G.handNo + 1}</button>
       <p class="muted" style="margin:8px 0 0">Tap a player to mark them away, rebuy or remove them.</p>`
-      : `<p class="who">Waiting for ${esc(R.coord)} to deal hand ${G.handNo + 1}</p>`}`;
+      : `<p class="who">Waiting for ${esc(coordName())} to deal hand ${G.handNo + 1}</p>`}`;
   } else if (H.stage === 'showdown') {
     const ps = E.pots(G);
     if (ui.picks.length !== ps.length) { ui.picks = ps.map(p => p.elig.length === 1 ? p.elig.slice() : []); ui.picksAuto = true; }
@@ -981,7 +1002,7 @@ function renderTable() {
       ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b>
         <div class="chips" style="margin-top:8px">${pt.elig.map(id => `<button class="chip${ui.picks[i].includes(id) ? ' on' : ''}" data-pot="${i}" data-w="${id}">${esc(E.P(G, id).name)}</button>`).join('')}</div></div>`).join('')}
       <button class="gold" id="pay" style="width:100%;min-height:58px;margin-top:10px" ${ui.picks.every(x => x.length) && !busy ? '' : 'disabled'}>Pay the winner${ps.length > 1 || ui.picks.some(x => x.length > 1) ? 's' : ''}</button>`
-      : `<p class="muted" style="margin:8px 0 0">${esc(R.coord)} will pay the winner.</p>
+      : `<p class="muted" style="margin:8px 0 0">${esc(coordName()[0].toUpperCase() + coordName().slice(1))} will pay the winner.</p>
       ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b><div class="muted">${pt.elig.map(id => esc(E.P(G, id).name)).join(', ')}</div></div>`).join('')}`);
   } else if (L && canAct) {
     const callTxt = L.canCheck ? 'Check' : `Call ${money(L.toCall)}${L.callIsAllIn ? ' (all in)' : ''}`;
@@ -1079,7 +1100,7 @@ function playerSheet(id) {
     <div class="stackb">
       <button class="${p.away ? 'gold' : ''}" id="s-away">${p.away ? 'Back at the table' : 'Stepped away'}</button>
       <p class="muted" style="margin:0">${p.away ? '' : 'Away players still post blinds and fold their hands automatically.'}</p>
-      ${canRe ? `<button class="gold" id="s-re">Buy in again ${money(c.buyIn)} (${left} left)</button>` : (p.stack === 0 && left <= 0 && !canExtra ? '<p class="muted" style="margin:0">No buy-ins left.</p>' : (!co && p.stack === 0 && left > 0 ? `<p class="muted" style="margin:0">Ask ${esc(R.coord)} to buy you in again.</p>` : ''))}
+      ${canRe ? `<button class="gold" id="s-re">Buy in again ${money(c.buyIn)} (${left} left)</button>` : (p.stack === 0 && left <= 0 && !canExtra ? '<p class="muted" style="margin:0">No buy-ins left.</p>' : (!co && p.stack === 0 && left > 0 ? `<p class="muted" style="margin:0">Ask ${esc(coordName())} to buy you in again.</p>` : ''))}
       ${canExtra ? `<button class="ghost" id="s-extra">Allow 1 extra buy-in</button>` : ''}
       ${inH ? '<p class="muted" style="margin:0">Leaving the game is possible between hands.</p>' : `<button class="ghost" id="s-rm">${p.name === me ? 'Leave the game' : 'Remove from the game'}</button>`}
       <button class="ghost" id="s-x">Close</button>
@@ -1113,7 +1134,7 @@ function ledgerSheet(d) {
 function menuSheet() {
   const G = R.game, H = G && G.hand, co = isCoord();
   sheet(`<h3>Menu</h3>
-    <p class="muted">You are ${esc(me)}${co ? ', the coordinator' : ''}.</p>
+    <p class="muted">${co ? (me && me !== NOT_PLAYING ? `You are ${esc(me)}, and you run the game.` : `You run the game and aren't playing.`) : `You are ${esc(me)}.`}</p>
     <div class="stackb">
       ${G ? '<button id="m-l">Summary: buys and who is up</button>' : ''}
       ${co && G && !H ? `<div class="row"><label class="grow">Small blind<input id="m-sb" type="number" inputmode="numeric" value="${G.cfg.sb}"></label><label class="grow">Big blind<input id="m-bb" type="number" inputmode="numeric" value="${G.cfg.bb}"></label></div>
@@ -1122,7 +1143,7 @@ function menuSheet() {
       ${co && H ? '<p class="muted" style="margin:0">Blinds and new players can be changed between hands.</p>' : ''}
       ${co ? `<button id="m-say">${sayOn ? 'Stop reading actions aloud' : 'Read every action aloud on this phone'}</button>` : ''}
       ${co && G ? `<button class="red" id="m-end">End game ${G.no}</button>` : ''}
-      <button class="ghost" id="m-who">Not ${esc(me)}? Switch name</button>
+      <button class="ghost" id="m-who">${co ? 'Change who you are' : `Not ${esc(me)}? Switch name`}</button>
       ${co && !G ? '<button class="ghost" id="m-reset">Reset the room</button>' : ''}
       <button class="ghost" id="m-x">Close</button>
     </div>`);
@@ -1132,7 +1153,7 @@ function menuSheet() {
     if (sayOn) { if (!window.speechSynthesis) toast('This browser cannot read aloud'); speak('Announcements on'); } else { try { speechSynthesis.cancel(); } catch (e) {} }
     close(); render();
   });
-  $('#m-who').onclick = () => { close(); me = ''; try { localStorage.removeItem(ME_KEY); } catch (e) {} render(); };
+  $('#m-who').onclick = () => { close(); me = ''; setCoord(false); try { localStorage.removeItem(ME_KEY); } catch (e) {} render(); };
   $('#m-l') && ($('#m-l').onclick = () => ledgerSheet(ledgerData(R.game)));
   $('#m-bl') && ($('#m-bl').onclick = () => {
     const sb = Math.round(+$('#m-sb').value), bb = Math.round(+$('#m-bb').value);
@@ -1159,7 +1180,10 @@ function render() {
   if (R === 'nodb') return renderNoDb();
   if (R === undefined) return renderLoading();
   if (!R || !R.coord) return renderSetupRoom();
-  if (!me || !R.roster.includes(me)) return renderPickName();
+  // rooms made before Dec 30 evening: the coordinator's typed name was used as a player. That phone becomes the coordinator and picks who they really are.
+  if (R.v !== 2 && typeof R.coord === 'string' && me === R.coord && !iAmCoord) { setCoord(true); me = ''; }
+  if (iAmCoord && me !== NOT_PLAYING && !R.roster.includes(me)) return renderCoordWho();
+  if (!iAmCoord && (!me || !R.roster.includes(me))) return renderPickName();
   // tell everyone when a game just ended
   const h = R.history[R.history.length - 1];
   if (lastEndSeen === undefined) lastEndSeen = h ? h.end : 0;

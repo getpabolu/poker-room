@@ -6,10 +6,10 @@ const PORT = 5177, URLDB = 'http://localhost:' + PORT;
 const html = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8').replace('<script src="config.js"></script>', `<script>window.POKER_DB=${JSON.stringify(URLDB)}</script>`);
 const errors = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function client(label) {
+function client(label, opts = {}) {
   const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(label + ': ' + e.message));
-  const store = {};
-  const dom = new JSDOM(html, { runScripts: 'dangerously', virtualConsole: vc, url: 'https://poker.test/', beforeParse(w) {
+  const store = Object.assign({}, opts.store || {});
+  const dom = new JSDOM(html, { runScripts: 'dangerously', virtualConsole: vc, url: 'https://poker.test/' + (opts.room ? '?room=' + opts.room : ''), beforeParse(w) {
     w.fetch = (u, o) => fetch(u, o); w.EventSource = ES; w.__said = []; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; const oc = w.HTMLInputElement.prototype.click; w.HTMLInputElement.prototype.click = function () { if (this.type === 'file') { w.__camOpened = (w.__camOpened || 0) + 1; const f = new w.File(['x'], 'p.jpg', { type: 'image/jpeg' }); Object.defineProperty(this, 'files', { value: [f] }); setTimeout(() => this.dispatchEvent(new w.Event('change'))); } else oc.call(this); }; w.SpeechSynthesisUtterance = function (t) { this.text = t; }; w.speechSynthesis = { speak: u => w.__said.push(u.text), cancel() {} };
     Object.defineProperty(w, 'localStorage', { value: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => delete store[k] } });
   }});
@@ -179,6 +179,30 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await siva.click('#pay');
   await siva.until(() => siva.w.__said.some(t => /Ben won/.test(t)), 'result read aloud');
   ok(true, 'winner announced aloud');
+
+  // ---- coordinator is a role, not a seat ----
+  ok(!siva.text().includes('wed-game2'), 'no stray coordinator seat');
+  const host = client('host', { room: 'r2' });
+  await host.until(() => host.q('#sr-name'), 'r2 setup');
+  host.q('#sr').dispatchEvent(new host.w.Event('submit', { cancelable: true })); // empty name: not playing
+  await host.until(() => host.q('#newname'), 'r2 lobby');
+  ok(host.text().includes('Running the game') && !host.q('[data-n]'), 'host not playing: no name in the player list');
+  for (const n of ['rose', 'gali']) { host.q('#newname').value = n; host.q('#addf').dispatchEvent(new host.w.Event('submit', { cancelable: true })); await host.until(() => host.q(`[data-n="${n}"]`), 'r2 add ' + n); }
+  await host.click('#start'); await host.click('#deal');
+  await host.until(() => host.w.document.querySelectorAll('.seat').length === 2, 'two seats only');
+  ok(host.who()?.startsWith('Acting for'), 'host acts for players without a seat of their own');
+  const roseP = client('rosephone', { room: 'r2' });
+  await roseP.until(() => roseP.q('#i-coord'), 'player phone offers I run the game');
+  ok(![...roseP.w.document.querySelectorAll('[data-me]')].some(b => b.textContent.includes('Coordinator')), 'no coordinator name button');
+  // legacy room: coordinator name was made a player; that phone picks who they really are
+  const legacy = { v: 1, coord: 'wed-game2', roster: ['wed-game2', 'rose', 'gali'], cfg: { buyIn: 100, sb: 1, bb: 2 }, gameNo: 0, game: null, history: [], seats: [] };
+  await fetch(URLDB + '/rooms/r3.json', { method: 'PUT', body: JSON.stringify({ rev: 1, state: JSON.stringify(legacy), undo: '[]' }) });
+  const old = client('oldhost', { room: 'r3', store: { 'pokerRoom.me.r3': 'wed-game2' } });
+  await old.until(() => old.text().includes('Are you playing too?'), 'legacy coordinator asked who they are');
+  await old.click(old.q('[data-as="rose"]'));
+  await old.until(() => old.text().includes('rose · running the game'), 'legacy coordinator now plays as rose');
+  ok(true, 'old room fixed: coordinator plays as rose');
+  [host, roseP, old].forEach(c => c.close());
   // end game: everyone sees summary
   await siva.click('#menu'); await siva.click('#m-end'); await siva.click('#ok');
   await ana.until(() => ana.text().includes('Game 1 summary'), 'players see final summary');

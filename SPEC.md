@@ -4,25 +4,56 @@ A shared web app for a home Texas hold'em game. Cards are real and dealt at the 
 
 Live at https://getpabolu.github.io/poker-room/
 
-## Goals
+## How changes are made (tiers)
+
+Every part of this spec has a tier. The tier decides how a change to it is handled.
+
+| Tier | What it covers | Before changing |
+|---|---|---|
+| **Foundational** | What the app is and the rules money depends on | Propose the change and wait for Siva's confirmation |
+| **Middle** | How the game flows and what each screen does | Make the change, then tell Siva |
+| **Surface** | Look, wording, sizes, small layout details | Just do it, and record it in this spec |
+
+| Section | Tier |
+|---|---|
+| Goals | Foundational |
+| Roles | Foundational |
+| Poker rules implemented | Foundational |
+| Money rules: what a buy-in is, buy-ins allowed and the extra buy-in, how the summary counts | Foundational |
+| Money rules: default amounts | Middle |
+| Players stepping away or leaving | Foundational |
+| Live sync and data | Foundational |
+| Limits (no login, free plan, no stored photos) | Foundational |
+| Screens and flow | Middle |
+| Cards (photo prompts, card picker, suggested winners) | Middle |
+| Read-aloud | Middle |
+| Undo | Middle |
+| One-handed use: what sits in the thumb zone | Middle |
+| One-handed use: exact sizes and order of buttons | Surface |
+| Colours, fonts, wording, labels, spacing | Surface |
+| Design decisions log | Record (updated with every change) |
+
+## Goals · Foundational
 
 - One link for the whole group. No accounts, no passwords, no Claude at runtime.
 - Works in phone browsers on Android and iPhone, in portrait, with large tap targets.
 - Free to run (GitHub Pages + Firebase Realtime Database on the free Spark plan).
 
-## Roles
+## Roles · Foundational
 
 | Role | Who | Can do |
 |---|---|---|
-| Coordinator | Whoever set up the room (Siva) | Add and delete names, start and end games, set buy-in and blinds, deal each hand, act for any player, enter board and shown cards, pay pots, rebuy, remove players, undo, reset the room, turn on read-aloud |
+| Coordinator | A role on one phone, not a seat. Whoever set up the room, or taps *I'm running the game*. They may also be one of the players (for example rose), or not play at all | Add and delete names, start and end games, set buy-in and blinds, deal each hand, act for any player, enter board and shown cards, pay pots, rebuy, remove players, undo, reset the room, turn on read-aloud |
 | Player | Anyone who taps their name | Act on their own turn, mark themselves away or back, leave between hands, enter their own shown cards at showdown, view the summary |
 
-Identity is a name button. There is no login: anyone with the link can tap any name, including the coordinator's. The phone remembers the chosen name (Menu > Switch name to change it).
+Identity is a name button. There is no login: anyone with the link can tap any name, or tap *I'm running the game* (it asks to confirm). The phone remembers the choice (Menu > Switch name, or *Change who you are* for the coordinator).
 
-## Screens and flow
+The coordinator never gets a seat for the role itself. If they play, they are linked to their player name (`coordAs`): their seat sits at the bottom of their table, they act as that player on their turn, and they keep the coordinator controls. If they don't play, their phone shows seat 1 at the bottom and they can still act for anyone.
 
-1. **Set up the room** (first visit only): enter your name; you become the coordinator.
-2. **Who are you?**: everyone taps their name from the list of buttons.
+## Screens and flow · Middle
+
+1. **Set up the room** (first visit only): the person running the game creates it. They can type their player name if they also play, or leave it empty. Creating the room doesn't add a seat.
+2. **Who are you?**: everyone taps their name from the list of buttons. Below the names, *I'm running the game* makes that phone the coordinator, which then asks *Are you playing too?* (tap your name or *I'm not playing*).
 3. **Lobby** (between games)
    - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set the buy-in amount, how many buy-ins each player may use, and the blinds, then *Start game N*.
    - Players: "Waiting for game N", plus past games and their summaries.
@@ -37,7 +68,7 @@ Identity is a name button. There is no login: anyone with the link can tap any n
 5. **Showdown**: board and shown cards are entered, the app names each hand and pre-selects the winner of each pot, and the coordinator taps *Pay*. The coordinator can override by tapping winners (two or more splits the pot).
 6. **End game**: everyone sees the final summary; the game goes into Past games and the next game number is offered.
 
-## Poker rules implemented
+## Poker rules implemented · Foundational
 
 - No-limit Texas hold'em betting.
 - Dealer button moves one seat each hand among players with chips. Small blind is left of the dealer, big blind left of that. With two players the dealer posts the small blind and acts first before the flop.
@@ -51,7 +82,7 @@ Identity is a name button. There is no login: anyone with the link can tap any n
 - Split pots divide evenly; an odd chip goes to the first winner left of the dealer.
 - **Hand ranking**: best 5 of 7 cards. Royal/straight flush, four of a kind, full house, flush, straight (ace-low wheel included), three of a kind, two pair, pair, high card, with kickers.
 
-## Money rules (defaults)
+## Money rules (defaults) · Foundational rules, Middle defaults
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -63,13 +94,13 @@ Identity is a name button. There is no login: anyone with the link can tap any n
 
 Summary per player: buys, amount bought in, current chips, net (+/−). Chips in an unfinished pot count for whoever put them in. *Copy summary* puts it on the clipboard.
 
-## Players stepping away or leaving
+## Players stepping away or leaving · Foundational
 
 - **Away**: the player (or coordinator) taps *Stepped away*. They stay in the rotation, keep posting blinds, and are folded automatically when it's their turn. *Back at the table* undoes it.
 - **Leave / Remove**: between hands only. They leave with their chips, and stay in the summary.
 - **Add a player mid-game**: coordinator, between hands, from Menu; joins with one buy-in.
 
-## Cards
+## Cards · Middle
 
 - **Guided photos (coordinator)**: the app prompts *Capture the flop*, *Capture the turn*, *Capture the river*, and at showdown *Capture <name>'s cards* for each player still in a contested pot. The button opens the phone camera. The photo is shown above the card picker so the dealer can copy the cards. Photos stay on that phone and are never uploaded. *Tap cards instead* skips the photo.
 - **Card picker**: tap the rank, then the suit: two taps per card, no scrolling. Cards already on the table are greyed out; if a rank has only one free suit it is added on the first tap. The picker saves by itself once every slot is filled (flop: 6 taps). Tap a card in its slot to take it out.
@@ -77,7 +108,7 @@ Summary per player: buys, amount bought in, current chips, net (+/−). Chips in
 - Players may enter their own shown cards at showdown.
 - Automatic reading of cards from photos is not built (free on-phone models are about 85% accurate and would put the repo under the AGPL licence; skipped for now).
 
-## Read-aloud
+## Read-aloud · Middle
 
 Coordinator only: Menu > *Read every action aloud on this phone*. Uses the browser's speech (no cost). Announces each hand, blinds, each action, street changes, the next player to act, and the winner. Other phones stay silent. Tapping the toggle also unlocks audio on Android and iPhone; an iPhone on silent may stay quiet.
 
@@ -97,12 +128,15 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Dec 30 | Players around an oval table; your seat at the bottom | Easier to follow than a list; matches the real table |
 | Dec 30 | No fixed card behind the buttons; one row of four | Keeps the table visible; less clutter |
 | Dec 30 | Host picks buy-ins allowed (1 to 5) per game, plus 1 extra per player | Flexible house rules; the extra is hidden in player options |
+| Dec 30 | Coordinator is a role, not a seat; they may be linked to one player or not play | A typed room-setup name ("wed-game2") had become a seat by mistake |
+| Dec 30 | Kept: "This hand so far", Undo and Menu as they are | Confirmed as good calls |
+| Dec 30 | Spec split into Foundational, Middle and Surface tiers | Siva confirms Foundational changes first, hears about Middle changes, and Surface changes are just documented |
 
-## Undo
+## Undo · Middle
 
 The coordinator can undo the last 20 changes (actions, deals, payouts, rebuys, away changes). Starting or ending a game clears the undo history.
 
-## One-handed use (right thumb)
+## One-handed use (right thumb) · Middle, sizes Surface
 
 Everything you tap often sits in the bottom bar, where a right thumb reaches without shifting grip. The top of the screen only shows information.
 
@@ -116,14 +150,16 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 - **Lobby**: *Start game N* is pinned to the bottom bar.
 - Buttons are at least 44 px tall; the main ones 56 to 62 px.
 
-## Live sync and data
+## Live sync and data · Foundational
 
 - **Hosting**: static files on GitHub Pages from this repo (`index.html`, `config.js`).
 - **Database**: Firebase Realtime Database `poker-room-6c46c`, Singapore. Address in `config.js`.
 - **Access**: plain REST over HTTPS. Phones listen with a live stream (EventSource) to `/rooms/<room>/state` and also re-read every 15 seconds as a safety net.
 - **Document** `/rooms/main`:
   - `rev`: number, increases by exactly 1 on every save.
-  - `state`: the whole room as a JSON string (coordinator name, roster, default stakes, game number, current game, past games).
+  - `state`: the whole room as a JSON string: `v` (2), `coord` (room is set up), `coordAs` (the player the coordinator plays as, or null), roster, default stakes, game number, current game, past games.
+  - Which phone is the coordinator is stored on that phone only.
+  - Rooms made before this change (`v` 1, coordinator stored as a name): the phone that used that name becomes the coordinator and is asked who they really are. A seat already created for that name in a running game stays until the coordinator removes it between hands, so no chips are lost.
   - `undo`: JSON string array of up to 20 earlier states.
   - `at`: save time.
 - **Concurrency**: every change is read, applied and written back with `rev + 1`. The database rules refuse a write whose `rev` is not exactly one more than the stored one, so two phones acting at once can't overwrite each other; the loser re-reads and tries again, and a stale action ("the table moved on") is dropped. Phones ignore a late update older than what they show.
@@ -131,13 +167,17 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 - **Test rooms**: `?room=<name>` on the link uses a separate room (used for testing; `selftest2` exists).
 - **Game state** (inside `state.game`): players (id, name, stack, buys, away, removed), dealer seat, hand number, settings, the current hand (street, order, bets this round, total contributions, folded, all-in, acted, current bet, minimum raise, player to act, board, shown cards, log) and the last result.
 
-## Limits
+## Limits · Foundational
 
 - No authentication; trust the group with the link.
 - Needs internet on every phone (the coordinator's phone hosts nothing; the database does).
 - Free Firebase plan: 100 simultaneous connections, 1 GB stored, 10 GB downloaded a month: far above a home game.
 - Photos are not stored (Firebase Storage would need the paid Blaze plan).
 - One room per link (`main`).
+
+## Look and wording · Surface
+
+Green felt with a wood rail; gold for the player to act, bets and the main buttons; red for Fold; white cards with red hearts and diamonds. System fonts. Plain wording ("Buy in again", "Stepped away", "I'm running the game"). These change without asking and are noted here.
 
 ## Files
 

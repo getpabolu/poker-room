@@ -10,7 +10,11 @@ Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test ro
 
 | # | Scenario | Steps | Expected | How |
 |---|---|---|---|---|
-| 1.1 | Set up the room | Open an empty room, enter a name, Create | That person becomes coordinator; lobby shows Game 1 | Auto, Live |
+| 1.1 | Set up the room, playing | Open an empty room, type your player name, Create | Phone runs the game; that name is a player; lobby shows Game 1 | Auto, Live |
+| 1.1b | Set up the room, not playing | Leave the name empty, Create | Phone runs the game; no name and no seat is added; header says "Running the game" | Auto |
+| 1.1c | Coordinator has no seat of their own | Start a game with 2 players while not playing | Table shows 2 seats; coordinator acts for each | Auto |
+| 1.1d | Run the game from another phone | On the name list tap *I'm running the game*, confirm, pick your player name or *I'm not playing* | That phone gets the controls; seat (if any) at the bottom | Auto |
+| 1.1e | Old room fix | Room made before the change, coordinator name was a player (e.g. wed-game2) | Coordinator's phone asks "Are you playing too?"; picking rose links them to rose | Auto |
 | 1.2 | Pick your name | Open the link on another phone, tap a name | Phone remembers the name; "Waiting for game 1" | Auto |
 | 1.3 | Players can't run the game | As a player, look for Start, Deal, Pay | Not shown | Auto |
 | 1.4 | Switch name | Menu > Not you? Switch name | Back to the name list | Manual |
