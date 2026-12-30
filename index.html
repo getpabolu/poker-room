@@ -84,7 +84,16 @@ button.board{background:transparent;width:100%;min-height:64px;padding:0;margin:
 .shown{display:flex;align-items:center;flex-wrap:wrap;margin-top:4px}
 .hn{font-size:13px;color:var(--gold);font-weight:700;margin-left:4px}
 .slots{display:flex;gap:6px;justify-content:center;margin:8px 0 12px}
-.deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.ranks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:6px 0 10px}
+.rk{min-height:48px;padding:0;background:#fff;color:#111;font-size:20px;font-weight:800;border:3px solid transparent}
+.rk.on{border-color:var(--gold);background:#fff6d6}
+.rk:disabled,.su:disabled{opacity:.25}
+.suits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.su{min-height:60px;background:#fff;color:#111;font-size:34px;padding:0}
+.su.red{color:#c62828}
+.slot{background:transparent;padding:0;min-height:0}
+.pc.empty.next{border-color:var(--gold)}
+.deck{display:none}
 .dk{min-height:44px;background:#fff;color:#111;font-size:17px;font-weight:800;border:3px solid transparent}
 .dk.red{color:#c62828}
 .dk.on{border-color:var(--gold);background:#fff6d6}
@@ -97,7 +106,7 @@ button.board{background:transparent;width:100%;min-height:64px;padding:0;margin:
 label{display:block;font-size:14px;color:var(--dim)}
 .capture{display:grid;gap:8px;margin:0 0 12px}
 .capture button.gold{min-height:56px;font-size:18px}
-img.snap{display:block;width:100%;max-height:38vh;object-fit:contain;border-radius:10px;background:#000}
+img.snap{display:block;width:100%;max-height:30vh;object-fit:contain;border-radius:10px;background:#000}
 .pos{color:#7ee2a8}.neg{color:#ff8a80}
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--red);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;font-weight:600;max-width:90vw}
 .potpick{background:var(--felt2);border-radius:14px;padding:12px;margin-top:8px}
@@ -649,27 +658,38 @@ function cardHtml(c, small) {
   const red = c[1] === 'h' || c[1] === 'd';
   return `<span class="pc${red ? ' red' : ''}${small ? ' sm' : ''}">${esc(E.cardText(c))}</span>`;
 }
+// Card entry: tap a rank, then a suit. Two taps per card, no scrolling.
+// Cards already on the table are greyed out; a rank with one free suit is added at once.
+// When every slot is filled it saves by itself; tap a card in a slot to take it out.
 function pickCards(title, max, exact, start, used, onSave, photo) {
-  let sel = start.slice();
+  let sel = start.slice(), rank = null;
+  const free = r => 'shdc'.split('').filter(su => !used.has(r + su) && !sel.includes(r + su));
+  const finish = () => { close(); if (photo) URL.revokeObjectURL(photo.url); };
+  const add = c => {
+    sel.push(c); rank = null;
+    if (sel.length === max) { finish(); onSave(sel); return; }
+    draw();
+  };
   const draw = () => {
+    const ranks = E.RANKS.split('').reverse();
     sheet(`<h3>${esc(title)}</h3>
-      ${photo ? `<img class="snap" src="${photo.url}" alt="Your photo"><p class="row" style="justify-content:space-between;margin:6px 0"><span class="muted">Match the cards in your photo.</span><button class="ghost" id="pk-re">Retake</button></p>` : ''}
-      <p class="muted">${exact ? `Tap ${max} cards.` : `Tap up to ${max} cards.`} Tap again to remove.</p>
-      <div class="slots">${Array.from({ length: max }, (_, i) => sel[i] ? cardHtml(sel[i]) : '<span class="pc empty"></span>').join('')}</div>
-      <div class="deck">${E.RANKS.split('').reverse().map(r => 'shdc'.split('').map(su => { const c = r + su; const on = sel.includes(c), dis = used.has(c);
-        return `<button class="dk${su === 'h' || su === 'd' ? ' red' : ''}${on ? ' on' : ''}" data-c="${c}" ${dis ? 'disabled' : ''} aria-label="${esc(E.cardText(c))}">${esc(E.cardText(c))}</button>`; }).join('')).join('')}</div>
-      <div class="acts"><button class="ghost" id="pk-x">Cancel</button><button class="gold" id="pk-ok" ${exact && sel.length && sel.length !== max ? 'disabled' : ''}>Save</button></div>
-      ${start.length ? '<p><button class="ghost" id="pk-clr" style="width:100%">Clear</button></p>' : ''}`);
-    document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
-      const c = b.dataset.c;
-      if (sel.includes(c)) sel = sel.filter(x => x !== c); else if (sel.length < max) sel.push(c); else { sel[max - 1] = c; }
-      draw();
+      ${photo ? `<img class="snap" src="${photo.url}" alt="Your photo">` : ''}
+      <div class="slots">${Array.from({ length: max }, (_, i) => sel[i] ? `<button class="slot" data-rm="${i}" aria-label="Remove ${esc(E.cardText(sel[i]))}">${cardHtml(sel[i])}</button>` : `<span class="pc empty${i === sel.length ? ' next' : ''}"></span>`).join('')}</div>
+      <p class="muted center">${rank ? 'Now tap the suit' : `Tap the rank of card ${sel.length + 1}`}</p>
+      <div class="ranks">${ranks.map(r => `<button class="rk${rank === r ? ' on' : ''}" data-r="${r}" ${free(r).length ? '' : 'disabled'}>${r === 'T' ? '10' : r}</button>`).join('')}</div>
+      <div class="suits">${'shdc'.split('').map(su => { const ok = rank && free(rank).includes(su);
+        return `<button class="su${su === 'h' || su === 'd' ? ' red' : ''}" data-s="${su}" ${ok ? '' : 'disabled'} aria-label="${{ s: 'Spades', h: 'Hearts', d: 'Diamonds', c: 'Clubs' }[su]}">${{ s: '♠', h: '♥', d: '♦', c: '♣' }[su]}</button>`; }).join('')}</div>
+      <div class="acts">${photo ? '<button class="ghost" id="pk-re">Retake photo</button>' : '<button class="ghost" id="pk-x">Cancel</button>'}<button class="gold" id="pk-ok" ${(exact && sel.length && sel.length !== max) || (!sel.length && !start.length) ? 'disabled' : ''}>${sel.length || !start.length ? 'Save' : 'Clear cards'}</button></div>
+      ${photo ? '<p><button class="ghost" id="pk-x" style="width:100%">Cancel</button></p>' : ''}`);
+    document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+      const r = b.dataset.r, f = free(r);
+      if (f.length === 1) add(r + f[0]); else { rank = r; draw(); }
     });
-    const done = () => { close(); if (photo) URL.revokeObjectURL(photo.url); };
-    $('#pk-x').onclick = done;
-    $('#pk-re') && ($('#pk-re').onclick = () => { done(); photo.retake(); });
-    $('#pk-ok').onclick = () => { done(); onSave(sel); };
-    $('#pk-clr') && ($('#pk-clr').onclick = () => { done(); onSave([]); });
+    document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => add(rank + b.dataset.s));
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { sel.splice(+b.dataset.rm, 1); rank = null; draw(); });
+    $('#pk-x').onclick = finish;
+    $('#pk-re') && ($('#pk-re').onclick = () => { finish(); photo.retake(); });
+    $('#pk-ok').onclick = () => { finish(); onSave(sel); };
   };
   draw();
 }
