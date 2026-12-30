@@ -27,10 +27,10 @@ Identity is a name button. There is no login: anyone with the link can tap any n
    - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set buy-in and blinds, then *Start game N*.
    - Players: "Waiting for game N", plus past games and their summaries.
 4. **Table** (a game is running)
-   - Header on every phone: game number, start time, hand number, pot (or blinds between hands).
+   - Header on every phone: game number, start time, hand number, pot (or blinds between hands). Undo and Menu are in the bottom bar.
    - Street bar: Pre-flop, Flop, Turn, River. Board shows the entered cards.
    - Player list: dealer (D), small blind (SB), big blind (BB), stack, bet this round, tags (You, Away, All in, Folded, Out of chips).
-   - Action panel: on your turn *Fold*, *Check* or *Call $X*, *Bet/Raise…*, *All in*. Others see "Waiting for <name>". The coordinator sees "Acting for <name>" and can act for anyone.
+   - Action panel (bottom): on your turn *All in*, *Bet/Raise…*, *Fold*, *Check* or *Call $X*. Others see "Waiting for <name>". The coordinator sees "Acting for <name>" and can act for anyone.
    - Raise panel: amount is the total for the round; minus/plus by one big blind; presets Min, ½ pot, Pot, 2×.
    - Between hands: the coordinator taps *Deal hand N*; the next dealer and blinds are previewed.
 5. **Showdown**: board and shown cards are entered, the app names each hand and pre-selects the winner of each pot, and the coordinator taps *Pay*. The coordinator can override by tapping winners (two or more splits the pot).
@@ -82,6 +82,19 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 ## Undo
 
 The coordinator can undo the last 20 changes (actions, deals, payouts, rebuys, away changes). Starting or ending a game clears the undo history.
+
+## One-handed use (right thumb)
+
+Everything you tap often sits in the bottom bar, where a right thumb reaches without shifting grip. The top of the screen only shows information.
+
+- **Header**: game number, start time, hand, pot. No buttons.
+- **Bottom bar** (always): *Undo* on the left (coordinator only), *Menu* on the right.
+- **Action buttons**: two rows. Top row *All in* and *Bet/Raise…*; bottom row *Fold* and *Check/Call* (bottom right, where the thumb rests). All in is kept away from the resting spot so it isn't tapped by accident.
+- **Raise panel**: presets on top, then minus/plus, then *Back* and *Raise to $X* at the bottom right.
+- **Guided photo prompts** (*Capture the flop*, etc.) appear in the bottom bar, above the action buttons, with *Tap cards instead* beside them.
+- **Card picker, menus and player options** open as sheets from the bottom; the card picker puts the suits and *Save* lowest.
+- **Lobby**: *Start game N* is pinned to the bottom bar.
+- Buttons are at least 44 px tall; the main ones 56 to 62 px.
 
 ## Live sync and data
 

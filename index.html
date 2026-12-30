@@ -55,7 +55,7 @@ header.top .wrap{display:flex;align-items:center;gap:8px;padding-block:8px}
 .btn.d{background:#fff;color:#111}.btn.s{background:#4fa3ff;color:#061a33}.btn.b{background:var(--gold);color:#1c1400}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--rail);margin-left:4px;color:var(--dim)}
 .tag.away{background:#5a4a12;color:#ffe08a}.tag.allin{background:var(--red);color:#fff}
-.dock{position:sticky;bottom:0;z-index:5;background:var(--rail);border-top:1px solid var(--line);padding:12px 0 calc(env(safe-area-inset-bottom) + 12px);margin-top:14px}
+.dock{position:sticky;bottom:0;box-shadow:0 -6px 18px rgba(0,0,0,.25);z-index:5;background:var(--rail);border-top:1px solid var(--line);padding:12px 0 calc(env(safe-area-inset-bottom) + 12px);margin-top:14px}
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .acts button{min-height:58px;font-size:17px}
 .who{font-size:20px;font-weight:800}
@@ -104,7 +104,10 @@ button.board{background:transparent;width:100%;min-height:64px;padding:0;margin:
 .offline{background:var(--red);color:#fff;text-align:center;padding:6px;font-size:14px;font-weight:600}
 .tag.you{background:var(--gold);color:#1c1400}
 label{display:block;font-size:14px;color:var(--dim)}
-.capture{display:grid;gap:8px;margin:0 0 12px}
+.capture{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 12px}
+.capture button[data-cap]{grid-column:1/-1}
+.util{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
+.util button{min-width:96px}
 .capture button.gold{min-height:56px;font-size:18px}
 img.snap{display:block;width:100%;max-height:30vh;object-fit:contain;border-radius:10px;background:#000}
 .pos{color:#7ee2a8}.neg{color:#ff8a80}
@@ -713,6 +716,11 @@ function shell(inner, headerRight = '') {
     ${online ? '' : '<div class="offline">Not connected. Trying again…</div>'}${inner.body}`;
 }
 
+// bottom row for one-handed use: Undo on the left, Menu on the right
+function utilBar(withUndo) {
+  return `<div class="util">${withUndo ? `<button class="ghost" id="undo" ${ui.undoCount && !busy ? '' : 'disabled'}>Undo</button>` : '<span></span>'}<button class="ghost" id="menu">Menu</button></div>`;
+}
+
 function renderNoDb() {
   $('#app').innerHTML = `<div class="wrap"><h1>Poker room</h1><p class="muted">This page isn't linked to a database yet.</p></div>`;
 }
@@ -754,7 +762,7 @@ function gameHead() {
   const G = R.game, H = G && G.hand;
   const left = G ? `<div class="grow"><div class="pot"><small>Game ${G.no} · started ${clock(G.started)}${H ? ` · hand ${H.no}` : ''}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
     : `<div class="grow"><b>Poker room</b><div class="muted">${esc(me)}${isCoord() ? ' · coordinator' : ''}</div></div>`;
- return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '') + (isCoord() && G ? `<button class="ghost" id="undo" ${ui.undoCount && !busy ? '' : 'disabled'}>Undo</button>` : '') + `<button class="ghost" id="menu">Menu</button>`;
+  return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '');
 }
 
 function renderLobby() {
@@ -782,13 +790,14 @@ function renderLobby() {
       <h2>Blinds</h2>
       <div class="chips">${presets.map(([s, b]) => `<button class="chip${cfg.sb === s && cfg.bb === b ? ' on' : ''}" data-bl="${s},${b}">$${s} / $${b}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><label class="grow">Small blind<input id="sb" type="number" inputmode="numeric" min="1" value="${cfg.sb}"></label><label class="grow">Big blind<input id="bb" type="number" inputmode="numeric" min="1" value="${cfg.bb}"></label></div>
-      <p style="margin-top:22px"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button></p>
-      ${history()}</div>`;
+      ${history()}</div>
+      <div class="dock"><div class="wrap"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button>${utilBar(false)}</div></div>`;
   } else {
     body = `<div class="wrap"><h1>Waiting for game ${R.gameNo + 1}</h1>
       <p class="muted">${esc(R.coord)} will start it. This page updates by itself.</p>
       ${last ? `<div class="result"><b>Game ${last.no}</b> ended at ${clock(last.end)}.</div>` : ''}
-      ${history()}</div>`;
+      ${history()}</div>
+      <div class="dock"><div class="wrap">${utilBar(false)}</div></div>`;
   }
   $('#app').innerHTML = shell({ head: gameHead(), body });
   $('#menu').onclick = menuSheet;
@@ -925,10 +934,10 @@ function renderTable() {
     dock = `<div class="row"><div class="grow"><div class="who">${forOther}</div>
       <div class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'} · stack ${money(L.stack)}</div></div></div>
       ${ui.raise ? raisePanel(G, L, pot) : `<div class="acts">
+        <button id="a-allin" ${(L.callIsAllIn && !L.canCheck) || busy ? 'disabled' : ''}>All in ${money(L.stack)}</button>
+        <button id="a-raise" ${L.canRaise && !busy ? '' : 'disabled'}>${L.word}${L.canRaise ? '…' : ''}</button>
         <button class="red" id="a-fold" ${busy ? 'disabled' : ''}>Fold</button>
         <button class="gold" id="a-call" ${busy ? 'disabled' : ''}>${callTxt}</button>
-        <button id="a-raise" ${L.canRaise && !busy ? '' : 'disabled'}>${L.word}${L.canRaise ? '…' : ''}</button>
-        <button id="a-allin" ${(L.callIsAllIn && !L.canCheck) || busy ? 'disabled' : ''}>All in ${money(L.stack)}</button>
       </div>`}`;
   } else if (L) {
     dock = `<div class="who">Waiting for ${esc(L.name)}</div><div class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</div>`;
@@ -938,11 +947,10 @@ function renderTable() {
       ${H ? `<div class="streets">${E.STREETS.map((s, i) => `<div class="${i === H.street ? 'on' : i < H.street ? 'done' : ''}">${s}</div>`).join('')}</div>
       <${co ? 'button id="board-edit"' : 'div'} class="board" aria-label="Board cards${co ? ', tap to enter' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i]) : `<span class="card${i < cards ? ' up' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>
 ` : '<div style="height:12px"></div>'}
-      ${capPrompt}
       <ul class="plist">${rows}</ul>
       ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:10px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </main>
-    <div class="dock"><div class="wrap">${dock}</div></div>` });
+    <div class="dock"><div class="wrap">${capPrompt}${dock}${utilBar(co)}</div></div>` });
 
   $('#undo') && ($('#undo').onclick = () => tx(null, { undo: true }));
   $('#menu').onclick = menuSheet;
@@ -989,10 +997,10 @@ function raisePanel(G, L, pot) {
   const pre = [['Min', L.minTo], ['½ pot', cl(H.curBet + Math.round((pot + L.toCall) / 2))], ['Pot', cl(H.curBet + pot + L.toCall)], ['2×', cl(H.curBet ? H.curBet * 2 : G.cfg.bb * 2)]];
   return `<div class="raise">
     <div class="muted">${L.word} to (total this round). Minimum ${money(L.minTo)}, most ${money(L.maxTo)}.</div>
+    <div class="presets">${pre.map(([t, v]) => `<button data-rv="${v}">${t}<br><span class="muted">${money(v)}</span></button>`).join('')}</div>
     <div class="amtbox"><button id="r-m" aria-label="Less">−</button>
       <input id="r-v" type="number" inputmode="numeric" value="${ui.raiseTo}" min="${L.minTo}" max="${L.maxTo}" aria-label="${L.word} to amount">
       <button id="r-p" aria-label="More">+</button></div>
-    <div class="presets">${pre.map(([t, v]) => `<button data-rv="${v}">${t}<br><span class="muted">${money(v)}</span></button>`).join('')}</div>
     <div class="acts"><button class="ghost" id="r-x">Back</button><button class="gold" id="r-go" ${busy ? 'disabled' : ''}>${L.word} to ${money(ui.raiseTo)}</button></div>
   </div>`;
 }
