@@ -24,12 +24,13 @@ Identity is a name button. There is no login: anyone with the link can tap any n
 1. **Set up the room** (first visit only): enter your name; you become the coordinator.
 2. **Who are you?**: everyone taps their name from the list of buttons.
 3. **Lobby** (between games)
-   - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set buy-in and blinds, then *Start game N*.
+   - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set the buy-in amount, how many buy-ins each player may use, and the blinds, then *Start game N*.
    - Players: "Waiting for game N", plus past games and their summaries.
 4. **Table** (a game is running)
    - Header on every phone: game number, start time, hand number, pot (or blinds between hands). Undo and Menu are in the bottom bar.
-   - Street bar: Pre-flop, Flop, Turn, River. Board shows the entered cards.
-   - Player list: dealer (D), small blind (SB), big blind (BB), stack, bet this round, tags (You, Away, All in, Folded, Out of chips).
+   - **Oval table**: players sit around a drawn poker table in seat order. Your own seat is always at the bottom, nearest your thumb (the coordinator sees seat 1 at the bottom if not playing). Each seat shows the name, stack, a D/SB/BB marker, and a tag (Away, All in, Folded, Out of chips). The player to act has a gold ring. Bets this round sit as gold chips between the seat and the middle.
+   - **Middle of the table**: the street (Pre-flop, Flop, Turn, River, Showdown), the pot, and the board cards. The coordinator taps the board to enter cards.
+   - **Controls**: no fixed card or panel. A single line ("Your turn · $4 to call · stack $96" or "Waiting for Ravi") and, on your turn, one row of four buttons at the bottom edge.
    - Action panel (bottom): on your turn *All in*, *Bet/Raise…*, *Fold*, *Check* or *Call $X*. Others see "Waiting for <name>". The coordinator sees "Acting for <name>" and can act for anyone.
    - Raise panel: amount is the total for the round; minus/plus by one big blind; presets Min, ½ pot, Pot, 2×.
    - Between hands: the coordinator taps *Deal hand N*; the next dealer and blinds are previewed.
@@ -56,7 +57,8 @@ Identity is a name button. There is no login: anyone with the link can tap any n
 |---|---|---|
 | Buy-in | $100 | Set per game by the coordinator |
 | Blinds | $1 / $2 | Presets $1/$2, $2/$5, $5/$10, $10/$20, $25/$50, or any amount; can change between hands |
-| Rebuys | Up to 2 per player per game | Each equals the buy-in; only when the player is out of chips; done by the coordinator between hands |
+| Buy-ins allowed | 3 per player (the first plus 2 more) | The coordinator picks 1 to 5 when starting each game. Each buy-in equals the buy-in amount; a player buys in again only when out of chips, between hands, through the coordinator |
+| Extra buy-in | 1 per player, during the game | Only the coordinator can allow it, from the player's options (tap their seat), once the player has used all their buy-ins. It isn't shown on the table, to keep it clean |
 | Amounts | Whole dollars | |
 
 Summary per player: buys, amount bought in, current chips, net (+/−). Chips in an unfinished pot count for whoever put them in. *Copy summary* puts it on the clipboard.
@@ -79,6 +81,23 @@ Summary per player: buys, amount bought in, current chips, net (+/−). Chips in
 
 Coordinator only: Menu > *Read every action aloud on this phone*. Uses the browser's speech (no cost). Announces each hand, blinds, each action, street changes, the next player to act, and the winner. Other phones stay silent. Tapping the toggle also unlocks audio on Android and iPhone; an iPhone on silent may stay quiet.
 
+## Design decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| Dec 30 | Shared web app on GitHub Pages + Firebase, not a Claude page | Friends don't use Claude; must work for anyone with the link |
+| Dec 30 | No login; tap your name | Group asked for no authentication |
+| Dec 30 | Coordinator deals, pays and can act for anyone | One person runs the game; a dead phone shouldn't stop play |
+| Dec 30 | Away players keep posting blinds and auto-fold | Matches the group's house rule |
+| Dec 30 | Photos stay on the phone; cards are tapped in | Free plan can't store photos; automatic reading skipped (about 85% accurate, AGPL licence) |
+| Dec 30 | Card picker: rank, then suit; saves itself when full | Fewest taps, no scrolling (flop in 6 taps) |
+| Dec 30 | App suggests winners; coordinator confirms Pay | Avoid paying the wrong player on a mistyped card |
+| Dec 30 | Read-aloud on the coordinator's phone only | One speaker at the table, others stay quiet |
+| Dec 30 | Controls in the bottom thumb zone, header is information only | One-handed use, right thumb |
+| Dec 30 | Players around an oval table; your seat at the bottom | Easier to follow than a list; matches the real table |
+| Dec 30 | No fixed card behind the buttons; one row of four | Keeps the table visible; less clutter |
+| Dec 30 | Host picks buy-ins allowed (1 to 5) per game, plus 1 extra per player | Flexible house rules; the extra is hidden in player options |
+
 ## Undo
 
 The coordinator can undo the last 20 changes (actions, deals, payouts, rebuys, away changes). Starting or ending a game clears the undo history.
@@ -89,7 +108,8 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 
 - **Header**: game number, start time, hand, pot. No buttons.
 - **Bottom bar** (always): *Undo* on the left (coordinator only), *Menu* on the right.
-- **Action buttons**: two rows. Top row *All in* and *Bet/Raise…*; bottom row *Fold* and *Check/Call* (bottom right, where the thumb rests). All in is kept away from the resting spot so it isn't tapped by accident.
+- **Action buttons**: one row along the bottom edge: *All in*, *Bet/Raise…*, *Fold*, *Check/Call*. Check/Call is bottom right, where the thumb rests; All in is at the far left so it isn't tapped by accident. No fixed card behind them: the table shows through above.
+- **Your seat** is at the bottom of the table, so the seat you tap most is closest.
 - **Raise panel**: presets on top, then minus/plus, then *Back* and *Raise to $X* at the bottom right.
 - **Guided photo prompts** (*Capture the flop*, etc.) appear in the bottom bar, above the action buttons, with *Tap cards instead* beside them.
 - **Card picker, menus and player options** open as sheets from the bottom; the card picker puts the suits and *Save* lowest.
@@ -125,3 +145,4 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 - `config.js`: the database address.
 - `database.rules.json`: database rules to paste into Firebase > Realtime Database > Rules.
 - `SPEC.md`: this document.
+- `TEST-SCENARIOS.md`: what to test and how, with the result of the last run.

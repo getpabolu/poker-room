@@ -114,6 +114,39 @@ img.snap{display:block;width:100%;max-height:30vh;object-fit:contain;border-radi
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--red);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;font-weight:600;max-width:90vw}
 .potpick{background:var(--felt2);border-radius:14px;padding:12px;margin-top:8px}
 @media(prefers-reduced-motion:no-preference){.pl{transition:background .15s,border-color .15s}}
+/*EXTRA*/
+/* oval table */
+.felt-wrap{position:relative;width:100%;max-width:520px;margin:14px auto 6px;aspect-ratio:4/5;max-height:62vh}
+.felt{position:absolute;inset:9% 13%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#1d7a55,#11553b 70%);border:10px solid #5a3a1e;box-shadow:inset 0 0 30px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.35)}
+.centre{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58%;text-align:center;display:grid;gap:4px;justify-items:center}
+.street{font-size:13px;font-weight:700;color:var(--gold);text-transform:none}
+.potc{font-size:22px;font-weight:800}
+.centre .board{display:flex;gap:3px;justify-content:center;margin:2px 0 0;min-height:44px;width:auto}
+.centre .card{width:28px;height:40px;border-radius:5px}
+.centre .pc.sm{margin:0}
+.seat.pl{position:absolute;transform:translate(-50%,-50%);width:88px;min-height:0;padding:6px 4px;display:grid;justify-items:center;gap:1px;grid-template-columns:none;border-radius:14px;background:rgba(10,42,31,.92);border:2px solid rgba(255,255,255,.14);text-align:center;z-index:2}
+.seat.pl.me{border-color:rgba(245,197,66,.55)}
+.seat.pl.turn{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,197,66,.35);background:#1c5c43}
+.seat.pl.fold{opacity:.45}
+.seat .btn{position:absolute;top:-10px;right:-8px;width:24px;height:24px;font-size:10px}
+.seat .btn:empty{display:none}
+.seat .nm{font-size:14px;max-width:80px}
+.seat .amt{font-size:14px;text-align:center}
+.seat .tag{margin:0;font-size:10px;padding:0 5px}
+.seat .shown{justify-content:center;margin-top:2px}
+.seat .pc.sm{width:24px;height:32px;font-size:11px;margin:0 1px}
+.seat .hn{font-size:10px;margin:0;line-height:1.2}
+.betchip{position:absolute;transform:translate(-50%,-50%);background:var(--gold);color:#1c1400;font-weight:800;font-size:12px;padding:2px 7px;border-radius:999px;z-index:1;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+/* slim controls instead of a big static card */
+.dock.slim{background:linear-gradient(to top,var(--felt) 70%,rgba(14,59,44,0));border-top:0;box-shadow:none;padding-top:18px}
+.dock.slim .line{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.dock.slim .who{font-size:17px}
+.acts.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.acts.four button{min-height:56px;font-size:16px;padding:0 4px}
+.lastres{margin:0 0 8px;font-size:14px;color:var(--dim)}
+.dock.slim .util{margin-top:8px}
+.dock.slim .util button{min-height:40px}
+/*END*/
 </style>
 </head>
 <body>
@@ -128,7 +161,7 @@ function uid() { return Math.random().toString(36).slice(2, 9); }
 
 function newGame(names, cfg) {
   return {
-    cfg: { buyIn: cfg.buyIn, sb: cfg.sb, bb: cfg.bb, maxRebuys: 2 },
+    cfg: { buyIn: cfg.buyIn, sb: cfg.sb, bb: cfg.bb, maxBuys: cfg.maxBuys || 3 },
     players: names.map(n => ({ id: uid(), name: n, stack: cfg.buyIn, buys: 1, away: false, removed: false })),
     dealerIdx: -1, // seat index of last dealer; -1 = first player deals first
     handNo: 0,
@@ -365,9 +398,18 @@ function award(G, winners) {
 function rebuy(G, id) {
   const p = P(G, id);
   if (G.hand && G.hand.order.includes(id)) throw new Error('Wait until this hand ends');
-  if (p.stack > 0) throw new Error('Rebuy is for players who are out of chips');
-  if (p.buys > G.cfg.maxRebuys) throw new Error('No rebuys left');
+  if (p.stack > 0) throw new Error('Buying in again is for players who are out of chips');
+  if (buysLeft(G, p) <= 0) throw new Error('No buy-ins left');
   p.stack = G.cfg.buyIn; p.buys++;
+}
+
+// buy-ins: the first one counts; older games stored maxRebuys instead of maxBuys
+function buysAllowed(G, p) { const base = G.cfg.maxBuys || ((G.cfg.maxRebuys ?? 2) + 1); return base + (p.extra ? 1 : 0); }
+function buysLeft(G, p) { return buysAllowed(G, p) - p.buys; }
+function grantExtra(G, id) {
+  const p = P(G, id);
+  if (p.extra) throw new Error('This player already has their extra buy-in');
+  p.extra = 1;
 }
 
 function setAway(G, id, away) {
@@ -389,7 +431,7 @@ function addPlayer(G, name) {
   G.players.push({ id: uid(), name, stack: G.cfg.buyIn, buys: 1, away: false, removed: false });
 }
 
-const Engine = { STREETS, newGame, canDeal, previewHand, startHand, legal, act, pots, potTotal, award, rebuy, setAway, removePlayer, addPlayer, P };
+const Engine = { buysAllowed, buysLeft, grantExtra, STREETS, newGame, canDeal, previewHand, startHand, legal, act, pots, potTotal, award, rebuy, setAway, removePlayer, addPlayer, P };
 
 // ---- Cards and hand ranking ----
 const RANKS = '23456789TJQKA', SUITS = 'shdc';
@@ -786,7 +828,10 @@ function renderLobby() {
         <button class="ghost" data-up="${i}" aria-label="Move ${esc(n)} up" ${i ? '' : 'disabled'}>↑</button>
         <button class="ghost" data-dn="${i}" aria-label="Move ${esc(n)} down" ${i < sel.length - 1 ? '' : 'disabled'}>↓</button></li>`).join('')}</ul>` : ''}
       <h2>Buy-in</h2>
-      <div class="row"><input id="buyin" type="number" inputmode="numeric" min="1" value="${cfg.buyIn}" style="max-width:140px"><span class="muted">Up to 2 rebuys of the same amount.</span></div>
+      <div class="row"><input id="buyin" type="number" inputmode="numeric" min="1" value="${cfg.buyIn}" style="max-width:140px"><span class="muted">Each buy-in is this amount.</span></div>
+      <h2>Buy-ins allowed per player</h2>
+      <div class="chips">${[1, 2, 3, 4, 5].map(n => `<button class="chip${(cfg.maxBuys || 3) === n ? ' on' : ''}" data-mb="${n}">${n}</button>`).join('')}</div>
+      <p class="muted">Counts the first buy-in. You can allow 1 extra per player during the game.</p>
       <h2>Blinds</h2>
       <div class="chips">${presets.map(([s, b]) => `<button class="chip${cfg.sb === s && cfg.bb === b ? ' on' : ''}" data-bl="${s},${b}">$${s} / $${b}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><label class="grow">Small blind<input id="sb" type="number" inputmode="numeric" min="1" value="${cfg.sb}"></label><label class="grow">Big blind<input id="bb" type="number" inputmode="numeric" min="1" value="${cfg.bb}"></label></div>
@@ -828,6 +873,7 @@ function renderLobby() {
   const mv = (i, d) => { const a = ui.sel; [a[i], a[i + d]] = [a[i + d], a[i]]; render(); };
   document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => mv(+b.dataset.up, -1));
   document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => mv(+b.dataset.dn, 1));
+  document.querySelectorAll('[data-mb]').forEach(b => b.onclick = () => { cfg.maxBuys = +b.dataset.mb; render(); });
   document.querySelectorAll('[data-bl]').forEach(b => b.onclick = () => { const [s, bb] = b.dataset.bl.split(',').map(Number); cfg.sb = s; cfg.bb = bb; render(); });
   const num = (id, k) => $(id).onchange = () => { const v = Math.round(+$(id).value); if (v > 0) cfg[k] = v; else $(id).value = cfg[k]; };
   num('#buyin', 'buyIn'); num('#sb', 'sb'); num('#bb', 'bb');
@@ -882,28 +928,37 @@ function renderTable() {
     }
   }
 
-  const rows = G.players.filter(p => !p.removed).map(p => {
+  // seats around an oval table; your own seat sits at the bottom, nearest your thumb
+  const seated = G.players.filter(p => !p.removed);
+  const meIdx = Math.max(0, seated.findIndex(p => p.name === me));
+  const N = seated.length;
+  const rows = seated.map((p, k) => {
     const inH = H && H.order.includes(p.id);
     const fold = inH && H.folded[p.id];
-    const tags = [];
-    if (p.name === me) tags.push('<span class="tag you">You</span>');
-    if (p.away) tags.push('<span class="tag away">Away</span>');
-    if (inH && H.allin[p.id]) tags.push('<span class="tag allin">All in</span>');
-    if (fold) tags.push('<span class="tag">Folded</span>');
-    if (!inH && p.stack === 0) tags.push(`<span class="tag">${p.buys <= c.maxRebuys ? 'Out of chips' : 'Out'}</span>`);
-    const bet = inH && H.bets[p.id] ? `<small>bet ${money(H.bets[p.id])}</small>` : '';
-    const buys = p.buys > 1 ? ` · ${p.buys - 1} rebuy${p.buys > 2 ? 's' : ''}` : '';
+    const ang = Math.PI / 2 + ((k - meIdx) * 2 * Math.PI) / N;
+    const x = 50 + 41 * Math.cos(ang), y = 50 + 43 * Math.sin(ang);
+    const bx = 50 + 24 * Math.cos(ang), by = 50 + 27 * Math.sin(ang);
+    let tag = '';
+    if (p.away) tag = '<span class="tag away">Away</span>';
+    else if (inH && H.allin[p.id]) tag = '<span class="tag allin">All in</span>';
+    else if (fold) tag = '<span class="tag">Folded</span>';
+    else if (!inH && p.stack === 0) tag = `<span class="tag">${E.buysLeft(G, p) > 0 ? 'Out of chips' : 'Out'}</span>`;
     const tappable = co || p.name === me;
-    return `<li><button class="pl${L && L.id === p.id ? ' turn' : ''}${fold || (!inH && H) ? ' fold' : ''}" ${tappable ? `data-p="${p.id}"` : 'tabindex="-1"'}>
-      ${badge(shown, p.id)}
-      <span><span class="nm">${esc(p.name)}</span>${tags.join('')}<span class="st">${L && L.id === p.id ? 'To act' : (inH && H.acted[p.id] && !fold && H.stage !== 'showdown' ? 'Acted' : '')}${buys}</span>${inH && H.shown && H.shown[p.id] ? `<span class="shown">${H.shown[p.id].map(c => cardHtml(c, true)).join('')}${sug && sug.hands[p.id] ? ` <span class="hn">${esc(sug.hands[p.id].name)}</span>` : ''}</span>` : ''}</span>
-      <span class="amt">${money(p.stack)}${bet}</span></button></li>`;
+    const shownC = inH && H.shown && H.shown[p.id] ? `<span class="shown">${H.shown[p.id].map(c => cardHtml(c, true)).join('')}</span>${sug && sug.hands[p.id] ? `<span class="hn">${esc(sug.hands[p.id].name)}</span>` : ''}` : '';
+    const seat = `<button class="pl seat${L && L.id === p.id ? ' turn' : ''}${fold || (!inH && H) ? ' fold' : ''}${p.name === me ? ' me' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" ${tappable ? `data-p="${p.id}"` : 'tabindex="-1"'} aria-label="${esc(p.name)}, ${money(p.stack)}">
+      ${badge(shown, p.id)}<span class="nm">${esc(p.name)}</span><span class="amt">${money(p.stack)}</span>${tag}${shownC}</button>`;
+    const bet = inH && H.bets[p.id] ? `<span class="betchip" style="left:${bx.toFixed(1)}%;top:${by.toFixed(1)}%">${money(H.bets[p.id])}</span>` : '';
+    return seat + bet;
   }).join('');
+  const centre = H ? `<div class="street">${H.stage === 'showdown' ? 'Showdown' : E.STREETS[H.street]}</div>
+      <div class="potc">Pot ${money(pot)}</div>
+      <${co ? 'button id="board-edit"' : 'div'} class="board" aria-label="Board cards${co ? ', tap to enter' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i], true) : `<span class="card${i < cards ? ' up' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>`
+    : `<div class="street">Hand ${G.handNo + 1}</div><div class="potc">${pv ? 'Ready to deal' : 'Waiting'}</div>`;
 
   let dock = '';
   if (!H) {
     const err = E.canDeal(G);
-    dock = `${G.last ? `<div class="result"><b>Hand ${G.last.no}:</b> ${esc(G.last.text)}</div>` : ''}
+    dock = `${G.last ? `<p class="lastres"><b>Hand ${G.last.no}:</b> ${esc(G.last.text)}</p>` : ''}
       ${pv ? `<p class="muted" style="margin:0 0 8px">Next: ${esc(E.P(G, pv.dealer).name)} deals. ${esc(E.P(G, pv.sb).name)} posts ${money(c.sb)}, ${esc(E.P(G, pv.bb).name)} posts ${money(c.bb)}.</p>` : `<p class="muted">${esc(err)}</p>`}
       ${co ? `<button class="gold" id="deal" style="width:100%;min-height:62px;font-size:19px" ${pv && !busy ? '' : 'disabled'}>Deal hand ${G.handNo + 1}</button>
       <p class="muted" style="margin:8px 0 0">Tap a player to mark them away, rebuy or remove them.</p>`
@@ -931,26 +986,22 @@ function renderTable() {
   } else if (L && canAct) {
     const callTxt = L.canCheck ? 'Check' : `Call ${money(L.toCall)}${L.callIsAllIn ? ' (all in)' : ''}`;
     const forOther = mine && mine.id === L.id ? 'Your turn' : `Acting for ${esc(L.name)}`;
-    dock = `<div class="row"><div class="grow"><div class="who">${forOther}</div>
-      <div class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'} · stack ${money(L.stack)}</div></div></div>
-      ${ui.raise ? raisePanel(G, L, pot) : `<div class="acts">
-        <button id="a-allin" ${(L.callIsAllIn && !L.canCheck) || busy ? 'disabled' : ''}>All in ${money(L.stack)}</button>
+    dock = `<div class="line"><span class="who">${forOther}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'} · stack ${money(L.stack)}</span></div>
+      ${ui.raise ? raisePanel(G, L, pot) : `<div class="acts four">
+        <button id="a-allin" ${(L.callIsAllIn && !L.canCheck) || busy ? 'disabled' : ''}>All in</button>
         <button id="a-raise" ${L.canRaise && !busy ? '' : 'disabled'}>${L.word}${L.canRaise ? '…' : ''}</button>
         <button class="red" id="a-fold" ${busy ? 'disabled' : ''}>Fold</button>
         <button class="gold" id="a-call" ${busy ? 'disabled' : ''}>${callTxt}</button>
       </div>`}`;
   } else if (L) {
-    dock = `<div class="who">Waiting for ${esc(L.name)}</div><div class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</div>`;
+    dock = `<div class="line"><span class="who">Waiting for ${esc(L.name)}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</span></div>`;
   }
 
   $('#app').innerHTML = shell({ head: gameHead(), body: `<main class="wrap">
-      ${H ? `<div class="streets">${E.STREETS.map((s, i) => `<div class="${i === H.street ? 'on' : i < H.street ? 'done' : ''}">${s}</div>`).join('')}</div>
-      <${co ? 'button id="board-edit"' : 'div'} class="board" aria-label="Board cards${co ? ', tap to enter' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i]) : `<span class="card${i < cards ? ' up' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>
-` : '<div style="height:12px"></div>'}
-      <ul class="plist">${rows}</ul>
-      ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:10px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
+      <div class="felt-wrap"><div class="felt"></div>${rows}<div class="centre">${centre}</div></div>
+      ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:6px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </main>
-    <div class="dock"><div class="wrap">${capPrompt}${dock}${utilBar(co)}</div></div>` });
+    <div class="dock slim"><div class="wrap">${capPrompt}${dock}${utilBar(co)}</div></div>` });
 
   $('#undo') && ($('#undo').onclick = () => tx(null, { undo: true }));
   $('#menu').onclick = menuSheet;
@@ -1020,14 +1071,16 @@ function bindRaise(L, act) {
 function playerSheet(id) {
   const G = R.game, p = E.P(G, id), H = G.hand, c = G.cfg, co = isCoord();
   const inH = H && H.order.includes(id);
-  const left = c.maxRebuys - (p.buys - 1);
+  const left = E.buysLeft(G, p);
   const canRe = co && !inH && p.stack === 0 && left > 0;
+  const canExtra = co && !p.extra && left <= 0;
   sheet(`<h3>${esc(p.name)}</h3>
-    <p class="muted">Stack ${money(p.stack)} · bought in ${p.buys}× (${money(p.buys * c.buyIn)}) · ${left} rebuy${left === 1 ? '' : 's'} left</p>
+    <p class="muted">Stack ${money(p.stack)} · bought in ${p.buys}× (${money(p.buys * c.buyIn)}) · ${left} buy-in${left === 1 ? '' : 's'} left</p>
     <div class="stackb">
       <button class="${p.away ? 'gold' : ''}" id="s-away">${p.away ? 'Back at the table' : 'Stepped away'}</button>
       <p class="muted" style="margin:0">${p.away ? '' : 'Away players still post blinds and fold their hands automatically.'}</p>
-      ${canRe ? `<button class="gold" id="s-re">Rebuy ${money(c.buyIn)} (${left} left)</button>` : (p.stack === 0 && left <= 0 ? '<p class="muted" style="margin:0">No rebuys left.</p>' : (!co && p.stack === 0 && left > 0 ? `<p class="muted" style="margin:0">Ask ${esc(R.coord)} for a rebuy.</p>` : ''))}
+      ${canRe ? `<button class="gold" id="s-re">Buy in again ${money(c.buyIn)} (${left} left)</button>` : (p.stack === 0 && left <= 0 && !canExtra ? '<p class="muted" style="margin:0">No buy-ins left.</p>' : (!co && p.stack === 0 && left > 0 ? `<p class="muted" style="margin:0">Ask ${esc(R.coord)} to buy you in again.</p>` : ''))}
+      ${canExtra ? `<button class="ghost" id="s-extra">Allow 1 extra buy-in</button>` : ''}
       ${inH ? '<p class="muted" style="margin:0">Leaving the game is possible between hands.</p>' : `<button class="ghost" id="s-rm">${p.name === me ? 'Leave the game' : 'Remove from the game'}</button>`}
       <button class="ghost" id="s-x">Close</button>
     </div>`);
@@ -1035,6 +1088,7 @@ function playerSheet(id) {
   const away = !p.away;
   $('#s-away').onclick = () => { close(); tx(S => E.setAway(S.game, id, away)); };
   $('#s-re') && ($('#s-re').onclick = () => { close(); tx(S => E.rebuy(S.game, id)); });
+  $('#s-extra') && ($('#s-extra').onclick = () => ask(`Allow ${p.name} 1 extra buy-in?`, `They can then buy in once more for ${money(c.buyIn)}. Each player can get this once.`, 'Allow', () => tx(S => E.grantExtra(S.game, id))));
   $('#s-rm') && ($('#s-rm').onclick = () => ask(p.name === me ? 'Leave the game?' : `Remove ${p.name}?`, `${p.name === me ? 'You leave' : 'They leave'} with ${money(p.stack)}. It stays in the summary.`, p.name === me ? 'Leave' : 'Remove', () => tx(S => E.removePlayer(S.game, id)), true));
 }
 

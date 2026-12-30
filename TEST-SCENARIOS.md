@@ -1,0 +1,109 @@
+# Poker room: test scenarios
+
+How to check the app before a game night, and what was tested. Each scenario lists the steps and what should happen. **Auto** means it's covered by the automated multi-phone test (simulated phones against a stand-in database); **Live** means it was also checked on the real site and database; **Manual** means it needs a real phone.
+
+Use a test room so the real room isn't touched: add `?room=test1` to the link.
+
+Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test room `selftest2`.
+
+## 1. Room and identity
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 1.1 | Set up the room | Open an empty room, enter a name, Create | That person becomes coordinator; lobby shows Game 1 | Auto, Live |
+| 1.2 | Pick your name | Open the link on another phone, tap a name | Phone remembers the name; "Waiting for game 1" | Auto |
+| 1.3 | Players can't run the game | As a player, look for Start, Deal, Pay | Not shown | Auto |
+| 1.4 | Switch name | Menu > Not you? Switch name | Back to the name list | Manual |
+
+## 2. Starting a game
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 2.1 | Add and pick players | Add 4 names, tap them in seat order | Seat numbers follow tap order | Auto |
+| 2.2 | Buy-ins allowed | Default shows 3; pick 2; start | Game uses 2 buy-ins per player | Auto |
+| 2.3 | Game number and time | Start game | Every phone shows "Game 1 · started h:mm" | Auto, Live |
+| 2.4 | Next game number | End game 1 | Lobby offers Game 2; everyone sees the summary | Auto |
+
+## 3. Blinds and rotation
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 3.1 | First hand | Deal hand 1 with 5 players | Seat 1 is dealer, seat 2 small blind, seat 3 big blind, posted automatically | Auto |
+| 3.2 | Rotation | Deal hand 2 | Dealer, SB and BB each move one seat | Auto |
+| 3.3 | Heads-up | 2 players | Dealer posts small blind and acts first before the flop; big blind first after | Auto (engine) |
+| 3.4 | Away player posts blinds | Mark a player away, deal | They post their blind and are folded when their turn comes | Auto |
+
+## 4. Betting
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 4.1 | Turn order | Deal | Only the player to act gets buttons; others see "Waiting for <name>" | Auto |
+| 4.2 | Coordinator acts for anyone | Coordinator's phone on someone else's turn | "Acting for <name>" with buttons | Auto, Live |
+| 4.3 | Check only when nothing owed | Bet faced | Shows Call $X, not Check | Auto |
+| 4.4 | Minimum raise | Raise to 6 over BB 2, next raises to 8 | Refused: minimum is 10 | Auto (engine) |
+| 4.5 | Short all-in doesn't reopen | All in for less than a full raise | Players who already acted can only call or fold | Auto (engine) |
+| 4.6 | Two taps at once | Player and coordinator tap Call together | Only one counts; pot is right | Auto |
+| 4.7 | Everyone folds | All fold to one player | That player wins at once; result shown | Auto |
+| 4.8 | Run out | Everyone all in before the river | Goes straight to showdown with "Deal the rest of the board" | Auto |
+
+## 5. Pots
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 5.1 | Main pot | Normal showdown | One pot, winner paid | Auto |
+| 5.2 | Side pots | Stacks 30/60/100 all in | Main pot 90 (all three), side pot 60 (two players) | Auto (engine) |
+| 5.3 | Split | Tap two winners | Pot split evenly, odd chip left of dealer | Auto (engine) |
+| 5.4 | Chips add up | Any hand | Sum of stacks plus pot equals total bought in | Auto (engine) |
+
+## 6. Cards and winners
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 6.1 | Photo prompts | Reach the flop as coordinator | "Capture the flop", then turn, river; players see no prompt | Auto, Live |
+| 6.2 | Camera opens | Tap Capture | Phone camera opens; photo shows above the picker | Auto (simulated), Manual on Android and iPhone |
+| 6.3 | Two-tap picker | Tap rank then suit for 3 cards | Flop saved after 6 taps, no scrolling | Auto, Live |
+| 6.4 | Used cards greyed | Open picker after the flop | Board cards can't be picked again | Auto |
+| 6.5 | Board limits | Try 4 cards on the flop | Refused | Auto (engine) |
+| 6.6 | Players enter own cards | At showdown, a player taps Enter my cards | Their cards show at their seat | Auto |
+| 6.7 | Best hand | Board + all shown cards | App names each hand, pre-selects winners per pot; Pay pays them | Auto |
+| 6.8 | Hand ranking | Royal flush, wheel, full house, two pair, flush, high card, kickers | Named and ranked correctly | Auto (engine) |
+
+## 7. Buy-ins, away, leaving
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 7.1 | Buy in again | Player busts; coordinator taps their seat | "Buy in again" shows buy-ins left; stack resets to the buy-in | Auto |
+| 7.2 | Limit | Use all buy-ins | "No buy-ins left" | Auto |
+| 7.3 | Extra buy-in | With none left, coordinator taps Allow 1 extra buy-in | One more buy-in allowed; option gone after use | Auto |
+| 7.4 | Away and back | Player taps their seat > Stepped away, then Back | Tag shows and clears | Auto |
+| 7.5 | Leave | Between hands, Leave the game | Seat disappears; stays in the summary | Auto |
+| 7.6 | Add mid-game | Menu > add name between hands | Joins with one buy-in | Manual |
+
+## 8. Layout and one-handed use
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 8.1 | Oval table | 2 to 8 players | Seats spread around the table without overlapping; pot and board in the middle | Live (2 and 8 players) |
+| 8.2 | Your seat at the bottom | Open as any player | Your seat is bottom centre | Live |
+| 8.3 | No static card | Your turn | One status line and one row of 4 buttons; table visible above | Live |
+| 8.4 | Thumb reach | Right thumb only | Undo, Menu, actions, photo prompts, Deal, Pay all in the bottom area | Manual |
+
+## 9. Sound, undo, sync
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 9.1 | Read aloud | Menu > Read every action aloud | Coordinator's phone speaks actions, next to act, and winner; others silent | Auto (simulated), Manual on phones |
+| 9.2 | Undo | Coordinator taps Undo after a payout | Back to showdown on every phone | Auto |
+| 9.3 | Reload | Reload mid-hand | Same hand, same pot | Auto, Live |
+| 9.4 | Late joiner | New phone opens mid-hand | Sees the current hand | Auto |
+| 9.5 | Offline banner | Turn off data | "Not connected. Trying again…" | Manual |
+
+## Running the automated tests
+
+The automated tests are in `tests/`:
+
+- `engine.test.js`: betting, blinds, rotation, side pots, buy-ins
+- `hands.test.js`: hand ranking and suggested winners
+- `multi-phone.test.js`: six simulated phones play through the app against a stand-in database (`mockdb.js`)
+
+Run them with `npm install` then `npm test` on a computer with Node.js 20 or later.
