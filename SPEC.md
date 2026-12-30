@@ -33,6 +33,8 @@ Every part of this spec has a tier. The tier decides how a change to it is handl
 | Colours, fonts, wording, labels, spacing | Surface |
 | Design decisions log | Record (updated with every change) |
 
+The Foundational list above was confirmed by Siva on Dec 30, 2026.
+
 ## Goals · Foundational
 
 - One link for the whole group. No accounts, no passwords, no Claude at runtime.
@@ -130,7 +132,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Dec 30 | Host picks buy-ins allowed (1 to 5) per game, plus 1 extra per player | Flexible house rules; the extra is hidden in player options |
 | Dec 30 | Coordinator is a role, not a seat; they may be linked to one player or not play | A typed room-setup name ("wed-game2") had become a seat by mistake |
 | Dec 30 | Kept: "This hand so far", Undo and Menu as they are | Confirmed as good calls |
-| Dec 30 | Spec split into Foundational, Middle and Surface tiers | Siva confirms Foundational changes first, hears about Middle changes, and Surface changes are just documented |
+| Dec 30 | Spec split into Foundational, Middle and Surface tiers; Foundational list confirmed by Siva | Siva confirms Foundational changes first, hears about Middle changes, and Surface changes are just documented |
 
 ## Undo · Middle
 
