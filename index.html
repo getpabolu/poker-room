@@ -422,7 +422,7 @@ async function tx(fn, opts = {}) {
       const body = { rev: ((cur && cur.rev) || 0) + 1, state: JSON.stringify(next), undo: JSON.stringify(undo), at: Date.now() };
       const w = await fetch(ROOM_URL, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
       if (w.ok) {
-        R = next; ui.raise = false; ui.picks = []; ui.undoCount = undo.length;
+        R = next; lastStr = body.state; ui.raise = false; ui.picks = []; ui.undoCount = undo.length;
         return true;
       }
       if (w.status !== 401 && w.status !== 403) throw new Error('Save failed (' + w.status + ')');
@@ -434,8 +434,10 @@ async function tx(fn, opts = {}) {
   } finally { busy = false; render(); }
 }
 
+let lastStr = {};
 function setRemote(str) {
-  try { R = str ? JSON.parse(str) : null; } catch (e) { return; }
+  if (str === lastStr) return; // nothing changed: keep the page as it is
+  try { R = str ? JSON.parse(str) : null; lastStr = str; } catch (e) { return; }
   if (R && R.game && R.game.hand && R.game.hand.stage === 'showdown') {
     const n = E.pots(R.game).length; if (ui.picks.length !== n) ui.picks = [];
   }
@@ -446,8 +448,13 @@ let es, pollT;
 function connect() {
   if (!DB) { R = 'nodb'; render(); return; }
   const poll = async () => {
-    try { const cur = await getRoom(); online = true; ui.undoCount = cur && cur.undo ? JSON.parse(cur.undo).length : 0; setRemote(cur && cur.state); }
-    catch (e) { online = false; render(); }
+    try {
+      const cur = await getRoom(); const was = online; online = true;
+      const uc = cur && cur.undo ? JSON.parse(cur.undo).length : 0;
+      const changedUndo = uc !== ui.undoCount; ui.undoCount = uc;
+      const before = lastStr; setRemote(cur && cur.state);
+      if (lastStr === before && (!was || changedUndo)) render();
+    } catch (e) { if (online) { online = false; render(); } }
   };
   if (window.EventSource) {
     try {
@@ -456,8 +463,8 @@ function connect() {
       es.addEventListener('put', onPut);
       es.addEventListener('patch', () => poll());
       es.addEventListener('keep-alive', () => { if (!online) { online = true; render(); } });
-      es.onerror = () => { online = false; render(); };
-      es.onopen = () => { online = true; render(); };
+      es.onerror = () => { if (online) { online = false; render(); } };
+      es.onopen = () => { if (!online) { online = true; render(); } };
     } catch (e) { es = null; }
   }
   poll();
@@ -837,7 +844,6 @@ function render() {
 connect();
 window.__poker = { get R() { return R; }, get me() { return me; }, render };
 }
-
 </script>
 </body>
 </html>
