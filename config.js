@@ -1,2 +1,2 @@
-// The live database the room uses. Set to the Firebase Realtime Database URL.
-window.POKER_DB = '';
+// The live database the room uses (Firebase Realtime Database).
+window.POKER_DB = 'https://poker-room-6c46c-default-rtdb.asia-southeast1.firebasedatabase.app';

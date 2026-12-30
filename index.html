@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poker room</title>
-<meta name="claude:search" content="A shared room for a home Texas hold'em game played with real cards and no chips. Everyone opens the same link and taps their name; the coordinator starts numbered games, and each player taps fold, check, call or raise on their own phone while the page rotates the dealer and blinds, keeps the pot and side pots, and pays the winner. Green felt look, built for phones at the table.">
+<meta name="claude:search" content="A shared room for a home Texas hold'em game played with real cards and no chips. Everyone opens the same link and taps their name; the coordinator starts numbered games, and each player taps fold, check, call or raise on their own phone while the page rotates the dealer and blinds, keeps the pot and side pots, and pays the winner.">
 <style>
 :root{color-scheme:dark;--felt:#0e3b2c;--felt2:#145039;--rail:#0a2a1f;--ink:#f4f7f2;--dim:#a9c2b4;--gold:#f5c542;--red:#ef5350;--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;min-width:0}
@@ -367,10 +367,11 @@ const Engine = { STREETS, newGame, canDeal, previewHand, startHand, legal, act, 
 {
 // ---------- config ----------
 const DB = (window.POKER_DB || '').replace(/\/+$/, '');
-const ROOM = 'main';
+const ROOM = (new URLSearchParams(location.search).get('room') || 'main').replace(/[^a-z0-9-]/gi, '').slice(0, 30) || 'main';
+const ME_SUFFIX = ROOM === 'main' ? '' : '.' + ROOM;
 const ROOM_URL = DB + '/rooms/' + ROOM + '.json';
 const STATE_URL = DB + '/rooms/' + ROOM + '/state.json';
-const ME_KEY = 'pokerRoom.me';
+const ME_KEY = 'pokerRoom.me' + ME_SUFFIX;
 
 const E = Engine;
 const $ = s => document.querySelector(s);
