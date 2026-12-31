@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Poker room</title>
+<title>Poker Buddy</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0e3b2c">
+<meta name="apple-mobile-web-app-title" content="Poker Buddy">
 <meta name="claude:search" content="A shared room for a home Texas hold'em game played with real cards and no chips. Everyone opens the same link and taps their name; the coordinator starts numbered games, and each player taps fold, check, call or raise on their own phone while the page rotates the dealer and blinds, keeps the pot and side pots, reads actions aloud, works out the best hand and pays the winner.">
 <style>
 :root{color-scheme:dark;--felt:#0e3b2c;--felt2:#145039;--rail:#0a2a1f;--ink:#f4f7f2;--dim:#a9c2b4;--gold:#f5c542;--red:#ef5350;--line:rgba(255,255,255,.12)}
@@ -146,11 +151,28 @@ img.snap{display:block;width:100%;max-height:30vh;object-fit:contain;border-radi
 .lastres{margin:0 0 8px;font-size:14px;color:var(--dim)}
 .dock.slim .util{margin-top:8px}
 .dock.slim .util button{min-height:40px}
+/* Jan 1 break update */
+header.top .wrap{padding-block:4px;min-height:0}
+.pot{font-size:22px}
+.pot small{font-size:11px;margin-bottom:1px}
+.dock{position:fixed;left:0;right:0;bottom:0;margin-top:0}
+#app{padding-bottom:var(--dockH,170px)}
+.dock.slim{background:linear-gradient(to top,var(--felt) 85%,rgba(14,59,44,0));padding-top:14px}
+.felt-wrap{margin:8px auto 4px;max-height:max(280px,calc(100dvh - var(--headH,52px) - var(--dockH,170px) - 20px))}
+.util button.icon{min-width:56px;width:56px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.util button.icon svg{display:block}
+.newver{display:block;width:100%;border-radius:0;min-height:44px;background:var(--gold);color:#1c1400;font-weight:800;border:0}
+.actd{margin:0 0 4px}
+.actd summary{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer;padding:8px 0;list-style:none}
+.actd summary::-webkit-details-marker{display:none}
+.actd summary::after{content:'▾';margin-left:auto;color:var(--dim)}
+.actd[open] summary::after{content:'▴'}
+.actd summary .who{font-size:17px}
 /*END*/
 </style>
 </head>
 <body>
-<div id="app"><div class="wrap"><h1>Poker room</h1><p class="muted">Loading…</p></div></div>
+<div id="app"><div class="wrap"><h1>Poker Buddy</h1><p class="muted">Loading…</p></div></div>
 <div id="layer"></div>
 <script src="config.js"></script>
 <script>
@@ -568,40 +590,93 @@ function setCoord(v) { iAmCoord = v; try { v ? localStorage.setItem(COORD_KEY, '
 const myPlayer = () => R && R.game && R.game.players.find(p => p.name === me && !p.removed);
 
 // ---------- database ----------
-async function getRoom() {
-  const r = await fetch(ROOM_URL, { cache: 'no-store' });
+// Room layout (since Jan 1): rev, state (JSON string), at, and undo as separate small entries
+// undo/u000000123 = the state before save 123. Only the last 20 saves keep an entry.
+const BASE = DB + '/rooms/' + ROOM;
+const J = { 'Content-Type': 'application/json' };
+const ukey = n => 'u' + String(n).padStart(9, '0');
+async function getJSON(url) {
+  const r = await fetch(url, { cache: 'no-store' });
   if (!r.ok) throw new Error('Could not reach the room (' + r.status + ')');
   return r.json();
+}
+const getRoom = () => getJSON(ROOM_URL);
+async function undoCount() {
+  const u = await getJSON(BASE + '/undo.json?shallow=true');
+  if (!u) return 0;
+  if (typeof u === 'string') { try { return JSON.parse(u).length; } catch (e) { return 0; } }
+  return Object.keys(u).length;
 }
 
 // read, change, write. The database only accepts a write whose rev is one more
 // than the stored one, so two phones acting at once can't overwrite each other.
+// The page updates at once on the phone that acted; the save follows.
 async function tx(fn, opts = {}) {
+  for (let w = 0; busy && w < 200; w++) await new Promise(r => setTimeout(r, 50)); // let the save before this one finish
   if (busy) return false;
-  busy = true; render();
+  busy = true;
+  const shown = R;
+  if (fn && !opts.undo && !opts.reset && R && typeof R === 'object') {
+    try { const c = JSON.parse(JSON.stringify(R)); const o = fn(c) || c; o._rev = (R._rev || 0) + 0.5; R = o; ui.raise = false; ui.picks = []; }
+    catch (e) { busy = false; toast(e.message); render(); return false; }
+  }
+  render();
   try {
     for (let tries = 0; tries < 6; tries++) {
-      const cur = await getRoom();
-      const state = cur && cur.state ? JSON.parse(cur.state) : null;
-      let undo = cur && cur.undo ? JSON.parse(cur.undo) : [];
-      let next;
+      const str = await getJSON(STATE_URL);
+      let cur = null; try { cur = str ? JSON.parse(str) : null; } catch (e) {}
+      let rev = cur && Number.isInteger(cur._rev) ? cur._rev : null;
+      if (tries > 1 && rev !== null) rev = (await getJSON(BASE + '/rev.json')) || 0; // after a refusal, read the stored save number itself
+      let legacyUndo = null;
+      if ((cur && cur._sv !== 3) || rev === null) {
+        // older room: read it whole once, and convert its undo list
+        const room = await getRoom();
+        rev = (room && room.rev) || 0;
+        if (room && typeof room.undo === 'string') { try { legacyUndo = JSON.parse(room.undo); } catch (e) { legacyUndo = []; } }
+        else if (cur && cur._sv !== 3) legacyUndo = [];
+      }
+      let next, popKey = null;
       if (opts.undo) {
-        if (!undo.length) throw new Error('Nothing to undo');
-        next = JSON.parse(undo.pop());
+        if (legacyUndo) {
+          if (!legacyUndo.length) throw new Error('Nothing to undo');
+          next = JSON.parse(legacyUndo.pop());
+        } else {
+          const last = await getJSON(BASE + '/undo.json?orderBy=%22$key%22&limitToLast=1');
+          const k = last && Object.keys(last)[0];
+          if (!k) throw new Error('Nothing to undo');
+          popKey = k; next = JSON.parse(last[k]);
+        }
       } else if (opts.reset) {
         next = null;
       } else {
-        next = state ? JSON.parse(cur.state) : null;
+        next = cur ? JSON.parse(str) : null;
         next = fn(next) || next;
-        if (opts.keepUndo !== false && cur && cur.state) { undo.push(cur.state); undo = undo.slice(-20); }
       }
-      if (opts.clearUndo) undo = [];
-      const rev = ((cur && cur.rev) || 0) + 1;
-      if (next && typeof next === 'object') next._rev = rev; // lets phones ignore a late, older update
-      const body = { rev, state: JSON.stringify(next), undo: JSON.stringify(undo), at: Date.now() };
-      const w = await fetch(ROOM_URL, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+      const nrev = rev + 1;
+      if (next && typeof next === 'object') { next._rev = nrev; next._sv = 3; }
+      const body = { rev: nrev, state: JSON.stringify(next), at: Date.now() };
+      const keep = !opts.undo && !opts.reset && opts.keepUndo !== false && cur && !opts.clearUndo;
+      let method = 'PATCH', count;
+      if (legacyUndo) {
+        // one-time move to separate undo entries, written with the whole room
+        const map = {};
+        const list = opts.clearUndo || opts.reset ? [] : legacyUndo.slice(-19);
+        list.forEach((s2, i) => { map[ukey(rev - list.length + 1 + i)] = s2; });
+        if (keep) map[ukey(nrev)] = str;
+        body.undo = map; method = 'PUT'; count = Object.keys(map).length;
+      } else if (opts.clearUndo || opts.reset) {
+        body.undo = null; count = 0;
+      } else {
+        if (popKey) body['undo/' + popKey] = null;
+        if (keep) body['undo/' + ukey(nrev)] = str;
+        if (nrev - 20 > 0 && ukey(nrev - 20) !== popKey) body['undo/' + ukey(nrev - 20)] = null;
+      }
+      const w = await fetch(ROOM_URL, { method, body: JSON.stringify(body), headers: J });
       if (w.ok) {
-        R = next; lastStr = body.state; ui.raise = false; ui.picks = []; ui.undoCount = undo.length;
+        R = next; lastStr = body.state; lastRev = nrev; ui.raise = false; ui.picks = [];
+        if (count !== undefined) ui.undoCount = count;
+        else if (popKey) ui.undoCount = Math.max(0, (ui.undoCount || 1) - 1);
+        else if (keep) ui.undoCount = Math.min(20, (ui.undoCount || 0) + 1);
         return true;
       }
       if (w.status !== 401 && w.status !== 403) throw new Error('Save failed (' + w.status + ')');
@@ -609,10 +684,12 @@ async function tx(fn, opts = {}) {
     }
     throw new Error('Too busy, try again');
   } catch (e) {
+    if (R !== shown && R && R._rev % 1) { R = shown; } // put back what was showing
     toast(e.message); return false;
   } finally { busy = false; render(); }
 }
 
+let lastRev = null;
 let lastStr = {};
 function setRemote(str) {
   if (str === lastStr) return; // nothing changed: keep the page as it is
@@ -628,29 +705,65 @@ function setRemote(str) {
 let es, pollT;
 function connect() {
   if (!DB) { R = 'nodb'; render(); return; }
-  const poll = async () => {
+  // full refresh: state, plus the undo count on the coordinator's phone
+  const refresh = async () => {
+    const was = online;
+    const str = await getJSON(STATE_URL); online = true;
+    if (isCoord()) { const uc = await undoCount(); if (uc !== ui.undoCount) { ui.undoCount = uc; if (str === lastStr) render(); } }
+    const before = lastStr; setRemote(str);
+    if (lastStr === before && !was) render();
+  };
+  // cheap check every 2 seconds: has the save number moved?
+  let checking = false;
+  const check = async () => {
+    if (checking) return; checking = true;
     try {
-      const cur = await getRoom(); const was = online; online = true;
-      const uc = cur && cur.undo ? JSON.parse(cur.undo).length : 0;
-      const changedUndo = uc !== ui.undoCount; ui.undoCount = uc;
-      const before = lastStr; setRemote(cur && cur.state);
-      if (lastStr === before && (!was || changedUndo)) render();
+      const rv = await getJSON(BASE + '/rev.json');
+      if (rv !== lastRev || !online) { lastRev = rv; await refresh(); }
     } catch (e) { if (online) { online = false; render(); } }
+    finally { checking = false; }
   };
   if (window.EventSource) {
     try {
       es = new EventSource(STATE_URL);
-      const onPut = ev => { online = true; try { const m = JSON.parse(ev.data); if (m.path === '/') setRemote(m.data); else poll(); } catch (e) {} };
+      const onPut = ev => { online = true; try { const m = JSON.parse(ev.data); if (m.path === '/') { setRemote(m.data); if (isCoord()) undoCount().then(uc => { if (uc !== ui.undoCount) { ui.undoCount = uc; render(); } }).catch(() => {}); } else check(); } catch (e) {} };
       es.addEventListener('put', onPut);
-      es.addEventListener('patch', () => poll());
+      es.addEventListener('patch', () => check());
       es.addEventListener('keep-alive', () => { if (!online) { online = true; render(); } });
-      es.onerror = () => { if (online) { online = false; render(); } };
+      es.onerror = () => {};
       es.onopen = () => { if (!online) { online = true; render(); } };
     } catch (e) { es = null; }
   }
-  poll();
-  // safety net: refresh every 15 s in case a live update was missed (undo count too)
-  pollT = setInterval(poll, es ? 15000 : 2000);
+  check();
+  const tick = () => { check(); pollT = setTimeout(tick, document.visibilityState === 'hidden' ? 10000 : 2000); };
+  pollT = setTimeout(tick, 2000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { check(); checkVersion(); } });
+  checkVersion(); setInterval(checkVersion, 60000);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#newver')) location.reload(); });
+}
+
+// ---------- keep the table clear of the fixed bottom controls ----------
+function fitLayout() {
+  const d = document.querySelector('.dock'), h = document.querySelector('header.top'), st = document.documentElement.style;
+  st.setProperty('--dockH', (d ? d.offsetHeight + 8 : 0) + 'px');
+  st.setProperty('--headH', (h ? h.offsetHeight : 0) + 'px');
+}
+if (typeof MutationObserver !== 'undefined') {
+  const appEl = document.getElementById('app');
+  if (appEl) new MutationObserver(() => (window.requestAnimationFrame || setTimeout)(fitLayout)).observe(appEl, { childList: true, subtree: true });
+  window.addEventListener('resize', fitLayout);
+}
+
+// ---------- new version notice ----------
+const APP_VERSION = '2027-01-01.1';
+let newVersion = false;
+async function checkVersion() {
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (v && v !== APP_VERSION && !newVersion) { newVersion = true; render(); }
+  } catch (e) {}
 }
 
 function toast(msg) {
@@ -746,36 +859,25 @@ function pickCards(title, max, exact, start, used, onSave, photo) {
   draw();
 }
 
-// open the phone camera, then show the photo above the card grid to confirm
-function capture(title, max, exact, start, used, onSave) {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
-  inp.style.display = 'none'; document.body.appendChild(inp);
-  inp.onchange = () => {
-    const f = inp.files && inp.files[0]; inp.remove();
-    if (!f) return;
-    pickCards(title, max, exact, start, used, onSave, { url: URL.createObjectURL(f), retake: () => capture(title, max, exact, start, used, onSave) });
-  };
-  inp.click();
-}
-
 // ---------- screens ----------
 function shell(inner, headerRight = '') {
-  return `<header class="top"><div class="wrap">${inner.head || '<div class="grow"><b>Poker room</b></div>'}${headerRight}</div></header>
-    ${online ? '' : '<div class="offline">Not connected. Trying again…</div>'}${inner.body}`;
+  return `<header class="top"><div class="wrap">${inner.head || '<div class="grow"><b>Poker Buddy</b></div>'}${headerRight}</div></header>
+    ${newVersion ? '<button class="newver" id="newver">New version ready. Tap to reload</button>' : ''}${online ? '' : '<div class="offline">Not connected. Trying again…</div>'}${inner.body}`;
 }
 
 // bottom row for one-handed use: Undo on the left, Menu on the right
+const ICON_UNDO = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const ICON_MENU = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 function utilBar(withUndo) {
-  return `<div class="util">${withUndo ? `<button class="ghost" id="undo" ${ui.undoCount && !busy ? '' : 'disabled'}>Undo</button>` : '<span></span>'}<button class="ghost" id="menu">Menu</button></div>`;
+  return `<div class="util">${withUndo ? `<button class="ghost icon" id="undo" aria-label="Undo" title="Undo" ${ui.undoCount && !busy ? '' : 'disabled'}>${ICON_UNDO}</button>` : '<span></span>'}<button class="ghost icon" id="menu" aria-label="Menu" title="Menu">${ICON_MENU}</button></div>`;
 }
 
 function renderNoDb() {
-  $('#app').innerHTML = `<div class="wrap"><h1>Poker room</h1><p class="muted">This page isn't linked to a database yet.</p></div>`;
+  $('#app').innerHTML = `<div class="wrap"><h1>Poker Buddy</h1><p class="muted">This page isn't linked to a database yet.</p></div>`;
 }
 
 function renderLoading() {
-  $('#app').innerHTML = `<div class="wrap"><h1>Poker room</h1><p class="muted">${online ? 'Loading the room…' : 'Connecting to the room…'}</p></div>`;
+  $('#app').innerHTML = `<div class="wrap"><h1>Poker Buddy</h1><p class="muted">${online ? 'Loading the room…' : 'Connecting to the room…'}</p></div>`;
 }
 
 // first visit: whoever sets up the room becomes the coordinator
@@ -824,8 +926,8 @@ function renderCoordWho() {
 
 function gameHead() {
   const G = R.game, H = G && G.hand;
-  const left = G ? `<div class="grow"><div class="pot"><small>Game ${G.no} · started ${clock(G.started)}${H ? ` · hand ${H.no}` : ''}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
-    : `<div class="grow"><b>Poker room</b><div class="muted">${isCoord() ? (me && me !== NOT_PLAYING ? esc(me) + ' · running the game' : 'Running the game') : esc(me)}</div></div>`;
+  const left = G ? `<div class="grow"><div class="pot"><small>Hand ${H ? H.no : G.handNo + 1} · Game ${G.no} · since ${clock(G.started)}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
+    : `<div class="grow"><b>Poker Buddy</b><div class="muted">${isCoord() ? (me && me !== NOT_PLAYING ? esc(me) + ' · running the game' : 'Running the game') : esc(me)}</div></div>`;
   return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '');
 }
 
@@ -936,16 +1038,13 @@ function renderTable() {
   const cards = H ? [0, 3, 4, 5][H.runout ? 3 : H.street] : 0;
   const canAct = L && (co || (mine && mine.id === L.id));
   const sug = H && H.stage === 'showdown' ? E.suggest(G) : null;
-  // what the dealer should photograph next
+  // what the dealer should enter next
   let capPrompt = '';
   if (co && H) {
     const have = (H.board || []).length, want = E.boardMax(H);
     if (want > have) {
       const what = want === 3 && have === 0 ? 'the flop' : want === 4 && have === 3 ? 'the turn' : want === 5 && have === 4 ? 'the river' : 'the board';
-      capPrompt = `<div class="capture"><button class="gold" id="cap-board">Capture ${what}</button><button class="ghost" id="tap-board">Tap cards instead</button></div>`;
-    } else if (H.stage === 'showdown') {
-      const todo = H.order.filter(id => !H.folded[id] && !(H.shown || {})[id] && E.pots(G).some(p => p.elig.length > 1 && p.elig.includes(id)));
-      if (todo.length) capPrompt = `<div class="capture">${todo.map(id => `<button class="gold" data-cap="${id}">Capture ${esc(E.P(G, id).name)}'s cards</button>`).join('')}</div>`;
+      capPrompt = `<div class="capture"><button class="gold" id="tap-board">Enter ${what}</button></div>`;
     }
   }
 
@@ -972,7 +1071,6 @@ function renderTable() {
     return seat + bet;
   }).join('');
   const centre = H ? `<div class="street">${H.stage === 'showdown' ? 'Showdown' : E.STREETS[H.street]}</div>
-      <div class="potc">Pot ${money(pot)}</div>
       <${co ? 'button id="board-edit"' : 'div'} class="board" aria-label="Board cards${co ? ', tap to enter' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i], true) : `<span class="card${i < cards ? ' up' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>`
     : `<div class="street">Hand ${G.handNo + 1}</div><div class="potc">${pv ? 'Ready to deal' : 'Waiting'}</div>`;
 
@@ -986,7 +1084,7 @@ function renderTable() {
       : `<p class="who">Waiting for ${esc(coordName())} to deal hand ${G.handNo + 1}</p>`}`;
   } else if (H.stage === 'showdown') {
     const ps = E.pots(G);
-    if (ui.picks.length !== ps.length) { ui.picks = ps.map(p => p.elig.length === 1 ? p.elig.slice() : []); ui.picksAuto = true; }
+    if (ui.picks.length !== ps.length) { ui.picks = ps.map(p => p.elig.length === 1 ? p.elig.slice() : []); ui.picksAuto = true; ui.sugKey = null; }
     const sugKey = JSON.stringify(sug.pots);
     if (ui.picksAuto && sug.pots.every(p => p.ready) && ui.sugKey !== sugKey) { ui.picks = sug.pots.map(p => p.winners.slice()); }
     ui.sugKey = sugKey;
@@ -1006,14 +1104,18 @@ function renderTable() {
       ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b><div class="muted">${pt.elig.map(id => esc(E.P(G, id).name)).join(', ')}</div></div>`).join('')}`);
   } else if (L && canAct) {
     const callTxt = L.canCheck ? 'Check' : `Call ${money(L.toCall)}${L.callIsAllIn ? ' (all in)' : ''}`;
-    const forOther = mine && mine.id === L.id ? 'Your turn' : `Acting for ${esc(L.name)}`;
-    dock = `<div class="line"><span class="who">${forOther}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'} · stack ${money(L.stack)}</span></div>
-      ${ui.raise ? raisePanel(G, L, pot) : `<div class="acts four">
+    const own = mine && mine.id === L.id;
+    const info = `${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'} · stack ${money(L.stack)}`;
+    const btns = ui.raise ? raisePanel(G, L, pot) : `<div class="acts four">
         <button id="a-allin" ${(L.callIsAllIn && !L.canCheck) || busy ? 'disabled' : ''}>All in</button>
         <button id="a-raise" ${L.canRaise && !busy ? '' : 'disabled'}>${L.word}${L.canRaise ? '…' : ''}</button>
         <button class="red" id="a-fold" ${busy ? 'disabled' : ''}>Fold</button>
         <button class="gold" id="a-call" ${busy ? 'disabled' : ''}>${callTxt}</button>
-      </div>`}`;
+      </div>`;
+    const actKey = H.no + ':' + L.id;
+    dock = own ? `<div class="line"><span class="who">Your turn</span><span class="muted">${info}</span></div>${btns}`
+      : `<details class="actd" id="actd" ${ui.actOpen === actKey || ui.raise ? 'open' : ''}><summary><span class="who">Action on ${esc(L.name)}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</span></summary>
+        <div class="muted" style="margin:0 0 6px">Stack ${money(L.stack)}</div>${btns}</details>`;
   } else if (L) {
     dock = `<div class="line"><span class="who">Waiting for ${esc(L.name)}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</span></div>`;
   }
@@ -1027,16 +1129,12 @@ function renderTable() {
   $('#undo') && ($('#undo').onclick = () => tx(null, { undo: true }));
   $('#menu').onclick = menuSheet;
   $('#logd') && $('#logd').addEventListener('toggle', e => { ui.showLog = e.target.open; });
+  $('#actd') && $('#actd').addEventListener('toggle', e => { ui.actOpen = e.target.open ? H.no + ':' + L.id : null; if (!e.target.open && ui.raise) { ui.raise = false; render(); } });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => playerSheet(b.dataset.p));
   $('#deal') && ($('#deal').onclick = () => tx(S => { E.startHand(S.game); }));
   const boardSave = hn => cs => tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('That hand is over'); E.setBoard(S.game, cs); });
   const capTitle = n => n === 3 ? 'Flop' : n === 4 ? 'Turn: all 4 board cards' : 'River: all 5 board cards';
-  $('#cap-board') && ($('#cap-board').onclick = () => capture(capTitle(E.boardMax(H)), E.boardMax(H), false, H.board || [], E.usedCards(H, null, true), boardSave(H.no)));
   $('#tap-board') && ($('#tap-board').onclick = () => pickCards(capTitle(E.boardMax(H)), E.boardMax(H), false, H.board || [], E.usedCards(H, null, true), boardSave(H.no)));
-  document.querySelectorAll('[data-cap]').forEach(b => b.onclick = () => {
-    const id = b.dataset.cap, hn = H.no;
-    capture(`${E.P(G, id).name}'s cards`, 2, true, (H.shown || {})[id] || [], E.usedCards(H, id, false), cs => tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('That hand is over'); E.setShown(S.game, id, cs); }));
-  });
   $('#board-edit') && ($('#board-edit').onclick = () => {
     const max = E.boardMax(H), hn = H.no;
     if (!max) { toast('No board cards before the flop'); return; }

@@ -1,10 +1,10 @@
-# Poker room: test scenarios
+# Poker Buddy: test scenarios
 
 How to check the app before a game night, and what was tested. Each scenario lists the steps and what should happen. **Auto** means it's covered by the automated multi-phone test (simulated phones against a stand-in database); **Live** means it was also checked on the real site and database; **Manual** means it needs a real phone.
 
 Use a test room so the real room isn't touched: add `?room=test1` to the link.
 
-Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test room `selftest2`.
+Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `selftest9` (the real room `main` is never used for testing).
 
 ## 1. Room and identity
 
@@ -25,7 +25,7 @@ Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test ro
 |---|---|---|---|---|
 | 2.1 | Add and pick players | Add 4 names, tap them in seat order | Seat numbers follow tap order | Auto |
 | 2.2 | Buy-ins allowed | Default shows 3; pick 2; start | Game uses 2 buy-ins per player | Auto |
-| 2.3 | Game number and time | Start game | Every phone shows "Game 1 · started h:mm" | Auto, Live |
+| 2.3 | Game number and time | Start game | Every phone shows "Hand 1 · Game 1 · since h:mm" under the bold pot or blinds | Auto, Live |
 | 2.4 | Next game number | End game 1 | Lobby offers Game 2; everyone sees the summary | Auto |
 
 ## 3. Blinds and rotation
@@ -42,7 +42,7 @@ Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test ro
 | # | Scenario | Steps | Expected | How |
 |---|---|---|---|---|
 | 4.1 | Turn order | Deal | Only the player to act gets buttons; others see "Waiting for <name>" | Auto |
-| 4.2 | Coordinator acts for anyone | Coordinator's phone on someone else's turn | "Acting for <name>" with buttons | Auto, Live |
+| 4.2 | Coordinator acts for anyone | Coordinator's phone on someone else's turn | Folded line "Action on <name> · $X to call"; tap opens the buttons. On their own seat's turn: "Your turn", buttons open | Auto, Live |
 | 4.3 | Check only when nothing owed | Bet faced | Shows Call $X, not Check | Auto |
 | 4.4 | Minimum raise | Raise to 6 over BB 2, next raises to 8 | Refused: minimum is 10 | Auto (engine) |
 | 4.5 | Short all-in doesn't reopen | All in for less than a full raise | Players who already acted can only call or fold | Auto (engine) |
@@ -63,8 +63,8 @@ Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test ro
 
 | # | Scenario | Steps | Expected | How |
 |---|---|---|---|---|
-| 6.1 | Photo prompts | Reach the flop as coordinator | "Capture the flop", then turn, river; players see no prompt | Auto, Live |
-| 6.2 | Camera opens | Tap Capture | Phone camera opens; photo shows above the picker | Auto (simulated), Manual on Android and iPhone |
+| 6.1 | Enter prompts | Reach the flop as coordinator | "Enter the flop", then turn, river; players see no prompt | Auto, Live |
+| 6.2 | No camera | Look for a capture or camera button | None; the prompt opens the card picker | Auto |
 | 6.3 | Two-tap picker | Tap rank then suit for 3 cards | Flop saved after 6 taps, no scrolling | Auto, Live |
 | 6.4 | Used cards greyed | Open picker after the flop | Board cards can't be picked again | Auto |
 | 6.5 | Board limits | Try 4 cards on the flop | Refused | Auto (engine) |
@@ -87,10 +87,13 @@ Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test ro
 
 | # | Scenario | Steps | Expected | How |
 |---|---|---|---|---|
-| 8.1 | Oval table | 2 to 8 players | Seats spread around the table without overlapping; pot and board in the middle | Live (2 and 8 players) |
+| 8.1 | Oval table | 2 to 8 players | Seats spread around the table without overlapping; street and board in the middle (pot only in the header) | Live (2 and 8 players) |
 | 8.2 | Your seat at the bottom | Open as any player | Your seat is bottom centre | Live |
 | 8.3 | No static card | Your turn | One status line and one row of 4 buttons; table visible above | Live |
-| 8.4 | Thumb reach | Right thumb only | Undo, Menu, actions, photo prompts, Deal, Pay all in the bottom area | Manual |
+| 8.4 | Thumb reach | Right thumb only | Undo, Menu, actions, enter prompts, Deal, Pay all in the bottom area | Manual |
+| 8.5 | Bottom seat visible | 7 players, small phone, your turn | Your seat at the bottom sits fully above the buttons and the last-result line | Live |
+| 8.6 | Icons | Look at the bottom bar | Undo is an arrow icon (coordinator only), Menu is a three-line icon | Auto, Live |
+| 8.7 | Name and icon | Open the page; add to home screen | Title and header say Poker Buddy; icon is a gold PB on green | Live, Manual |
 
 ## 9. Sound, undo, sync
 
@@ -101,6 +104,11 @@ Last run: Dec 30, 2026. All Auto scenarios pass; Live checks pass on the test ro
 | 9.3 | Reload | Reload mid-hand | Same hand, same pot | Auto, Live |
 | 9.4 | Late joiner | New phone opens mid-hand | Sees the current hand | Auto |
 | 9.5 | Offline banner | Turn off data | "Not connected. Trying again…" | Manual |
+| 9.6 | Instant own action | Tap Call | Your screen updates at once; others within about 2 seconds | Auto, Live |
+| 9.7 | Small saves | Any action after the first | One small update (PATCH), not a whole-room write | Auto |
+| 9.8 | Old room format | Open a room saved before Jan 1, 2027, mid-game with undo history | Stacks read correctly; the first save converts it once; undo still works; later saves are small | Auto |
+| 9.9 | Two phones at once | Two phones act for the same player together | Only one counts; the other is told the table moved on | Auto |
+| 9.10 | New version notice | Deploy a new `version.txt` while a page is open | "New version ready. Tap to reload" shows within a minute; tap reloads | Live |
 
 ## Running the automated tests
 

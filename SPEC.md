@@ -1,6 +1,6 @@
-# Poker room: specification
+# Poker Buddy: specification
 
-A shared web app for a home Texas hold'em game. Cards are real and dealt at the table; the app replaces chips. It tracks players, buy-ins, blinds, bets, pots and winners, and every phone sees the same game live.
+Poker Buddy (repo and link still named poker-room) is a shared web app for a home Texas hold'em game. Cards are real and dealt at the table; the app replaces chips. It tracks players, buy-ins, blinds, bets, pots and winners, and every phone sees the same game live.
 
 Live at https://getpabolu.github.io/poker-room/
 
@@ -25,15 +25,16 @@ Every part of this spec has a tier. The tier decides how a change to it is handl
 | Live sync and data | Foundational |
 | Limits (no login, free plan, no stored photos) | Foundational |
 | Screens and flow | Middle |
-| Cards (photo prompts, card picker, suggested winners) | Middle |
+| Cards (enter prompts, card picker, suggested winners) | Middle |
 | Read-aloud | Middle |
+| New version notice | Middle |
 | Undo | Middle |
 | One-handed use: what sits in the thumb zone | Middle |
 | One-handed use: exact sizes and order of buttons | Surface |
 | Colours, fonts, wording, labels, spacing | Surface |
 | Design decisions log | Record (updated with every change) |
 
-The Foundational list above was confirmed by Siva on Dec 30, 2026.
+The Foundational list above was confirmed by Siva on Dec 30, 2026. The new storage format (v3, below) was confirmed by Siva on Jan 1, 2027.
 
 ## Goals · Foundational
 
@@ -104,7 +105,7 @@ Summary per player: buys, amount bought in, current chips, net (+/−). Chips in
 
 ## Cards · Middle
 
-- **Guided photos (coordinator)**: the app prompts *Capture the flop*, *Capture the turn*, *Capture the river*, and at showdown *Capture <name>'s cards* for each player still in a contested pot. The button opens the phone camera. The photo is shown above the card picker so the dealer can copy the cards. Photos stay on that phone and are never uploaded. *Tap cards instead* skips the photo.
+- **Enter prompts (coordinator)**: a gold button above the action buttons says *Enter the flop*, *Enter the turn* or *Enter the river* and opens the card picker. At showdown, *Enter <name>'s cards* buttons sit with the winner picker. No camera (dropped on Jan 1, 2027).
 - **Card picker**: tap the rank, then the suit: two taps per card, no scrolling. Cards already on the table are greyed out; if a rank has only one free suit it is added on the first tap. The picker saves by itself once every slot is filled (flop: 6 taps). Tap a card in its slot to take it out.
 - Board cards allowed: 0 pre-flop, 3 on the flop, 4 on the turn, 5 on the river or at showdown.
 - Players may enter their own shown cards at showdown.
@@ -122,6 +123,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Dec 30 | No login; tap your name | Group asked for no authentication |
 | Dec 30 | Coordinator deals, pays and can act for anyone | One person runs the game; a dead phone shouldn't stop play |
 | Dec 30 | Away players keep posting blinds and auto-fold | Matches the group's house rule |
+| Jan 1 | Keep the standard minimum raise (a raise adds at least the last bet or raise), not 2× the current bet | Siva chose the standard Texas hold'em rule |
 | Dec 30 | Photos stay on the phone; cards are tapped in | Free plan can't store photos; automatic reading skipped (about 85% accurate, AGPL licence) |
 | Dec 30 | Card picker: rank, then suit; saves itself when full | Fewest taps, no scrolling (flop in 6 taps) |
 | Dec 30 | App suggests winners; coordinator confirms Pay | Avoid paying the wrong player on a mistyped card |
@@ -132,6 +134,14 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Dec 30 | Host picks buy-ins allowed (1 to 5) per game, plus 1 extra per player | Flexible house rules; the extra is hidden in player options |
 | Dec 30 | Coordinator is a role, not a seat; they may be linked to one player or not play | A typed room-setup name ("wed-game2") had become a seat by mistake |
 | Dec 30 | Kept: "This hand so far", Undo and Menu as they are | Confirmed as good calls |
+| Jan 1 | Faster saves: show at once, save small updates, check every 2 s (data format v3) | Each tap read and wrote the whole room with 20 undo copies; another player's move took about 8 s to show on Firefox for Android. Siva confirmed the storage change |
+| Jan 1 | Camera button dropped; *Enter the flop* etc. open the card picker | Siva's request |
+| Jan 1 | Slim header: pot, then *Hand · Game · since*; pot not repeated on the table | Save space at the top |
+| Jan 1 | Undo and Menu as icons | Siva's request |
+| Jan 1 | Coordinator's buttons for others folded into *Action on <name>* | Less clutter; own turn stays open |
+| Jan 1 | *New version, tap to reload* notice | Nobody keeps an old copy |
+| Jan 1 | Renamed Poker Buddy with a PB icon; repo and link stay poker-room | Siva kept the link |
+| Jan 1 | Bottom bar fixed and the table sized above it | The bottom seat was hidden behind the controls |
 | Dec 30 | Spec split into Foundational, Middle and Surface tiers; Foundational list confirmed by Siva | Siva confirms Foundational changes first, hears about Middle changes, and Surface changes are just documented |
 
 ## Undo · Middle
@@ -142,27 +152,34 @@ The coordinator can undo the last 20 changes (actions, deals, payouts, rebuys, a
 
 Everything you tap often sits in the bottom bar, where a right thumb reaches without shifting grip. The top of the screen only shows information.
 
-- **Header**: game number, start time, hand, pot. No buttons.
-- **Bottom bar** (always): *Undo* on the left (coordinator only), *Menu* on the right.
+- **Header** (slim): the pot in bold (blinds between hands), with fine print *Hand N · Game N · since 10:54 PM*. The pot is not repeated in the table centre. No buttons.
+- **Bottom bar** (always, fixed to the bottom edge): an Undo arrow icon on the left (coordinator only), a three-line Menu icon on the right. The table is sized to fit above the bar, so no seat hides behind it.
 - **Action buttons**: one row along the bottom edge: *All in*, *Bet/Raise…*, *Fold*, *Check/Call*. Check/Call is bottom right, where the thumb rests; All in is at the far left so it isn't tapped by accident. No fixed card behind them: the table shows through above.
 - **Your seat** is at the bottom of the table, so the seat you tap most is closest.
 - **Raise panel**: presets on top, then minus/plus, then *Back* and *Raise to $X* at the bottom right.
-- **Guided photo prompts** (*Capture the flop*, etc.) appear in the bottom bar, above the action buttons, with *Tap cards instead* beside them.
+- **Enter prompts** (*Enter the flop*, etc.) appear in the bottom bar, above the action buttons.
+- **Coordinator acting for others**: one folded line *Action on <name> · $X to call*; tap it to open that player's buttons. When it is the coordinator's own seat's turn, *Your turn* shows with the buttons open.
 - **Card picker, menus and player options** open as sheets from the bottom; the card picker puts the suits and *Save* lowest.
 - **Lobby**: *Start game N* is pinned to the bottom bar.
 - Buttons are at least 44 px tall; the main ones 56 to 62 px.
+
+## New version notice · Middle
+
+`version.txt` holds the version of the live app. Each open page checks it every minute and when brought back to the front; if it differs from its own, a gold bar *New version ready. Tap to reload* shows under the header. Updates are built on a separate branch and moved to main between games.
 
 ## Live sync and data · Foundational
 
 - **Hosting**: static files on GitHub Pages from this repo (`index.html`, `config.js`).
 - **Database**: Firebase Realtime Database `poker-room-6c46c`, Singapore. Address in `config.js`.
-- **Access**: plain REST over HTTPS. Phones listen with a live stream (EventSource) to `/rooms/<room>/state` and also re-read every 15 seconds as a safety net.
+- **Access**: plain REST over HTTPS. Phones listen with a live stream (EventSource) to `/rooms/<room>/state`, and also read the tiny `/rooms/<room>/rev` every 2 seconds (10 seconds when the page is in the background), fetching the state only when it has changed. Some phones (seen on Firefox for Android) don't get the stream, so the 2-second check keeps them close.
+- **Saving**: the phone that acts shows the result straight away, then saves. Each save is a small update (PATCH) of `rev`, `state`, one new undo entry and the removal of the oldest, not the whole room. Saves from one phone run one after another.
 - **Document** `/rooms/main`:
   - `rev`: number, increases by exactly 1 on every save.
-  - `state`: the whole room as a JSON string: `v` (2), `coord` (room is set up), `coordAs` (the player the coordinator plays as, or null), roster, default stakes, game number, current game, past games.
+  - `state`: the whole room as a JSON string: `v` (2), `_sv` (3, the storage version), `_rev` (same as `rev`), `coord` (room is set up), `coordAs` (the player the coordinator plays as, or null), roster, default stakes, game number, current game, past games.
   - Which phone is the coordinator is stored on that phone only.
   - Rooms made before this change (`v` 1, coordinator stored as a name): the phone that used that name becomes the coordinator and is asked who they really are. A seat already created for that name in a running game stays until the coordinator removes it between hands, so no chips are lost.
-  - `undo`: JSON string array of up to 20 earlier states.
+  - `undo`: up to 20 earlier states, each under its own key `u000000123` (the save number it was made at, padded so keys sort). Undo reads only the last key and deletes it.
+  - Rooms saved before Jan 1, 2027 (undo as one JSON text list, no `_sv`): read as before. The first save from the new page converts the room once with a full write, keeping the last undo states, the game and all stacks. Older pages still open on a phone show "Not connected" after that until reloaded.
   - `at`: save time.
 - **Concurrency**: every change is read, applied and written back with `rev + 1`. The database rules refuse a write whose `rev` is not exactly one more than the stored one, so two phones acting at once can't overwrite each other; the loser re-reads and tries again, and a stale action ("the table moved on") is dropped. Phones ignore a late update older than what they show.
 - **Rules** (`database.rules.json`): only `/rooms/<room>` is readable and writable, and only with the `rev` check. Anyone with the database address can read or change a room.
@@ -179,11 +196,23 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 
 ## Look and wording · Surface
 
-Green felt with a wood rail; gold for the player to act, bets and the main buttons; red for Fold; white cards with red hearts and diamonds. System fonts. Plain wording ("Buy in again", "Stepped away", "I'm running the game"). These change without asking and are noted here.
+Name *Poker Buddy*, with a gold "PB" on a green circle as the home-screen icon (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest`). Green felt with a wood rail; gold for the player to act, bets and the main buttons; red for Fold; white cards with red hearts and diamonds. System fonts. Plain wording ("Buy in again", "Stepped away", "I'm running the game"). These change without asking and are noted here.
+
+## Backlog
+
+Ideas parked for later. Nothing here is built yet.
+
+| Added | Item | Notes |
+|---|---|---|
+| Dec 30, 2026 | Read cards from the photo automatically | Free on-phone model, about 85% right, 10 to 20 MB first download, AGPL license. Skipped for now; tap-to-pick stays. (The camera button itself was dropped on Jan 1, 2027) |
+| Jan 1, 2027 | Optional automatic blind increases | Double blinds every set number of hands or minutes. Blinds stay manual for now |
 
 ## Files
 
 - `index.html`: the whole app (engine and screens).
+- `version.txt`: the live version, for the reload notice.
+- `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`: app name and home-screen icon.
+- `tests/`: automated tests (`npm test`).
 - `config.js`: the database address.
 - `database.rules.json`: database rules to paste into Firebase > Realtime Database > Rules.
 - `SPEC.md`: this document.

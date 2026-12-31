@@ -22,7 +22,7 @@ function client(label, opts = {}) {
     row: n => [...d.querySelectorAll('.pl')].find(b => b.querySelector('.nm').textContent === n),
     stack: n => c.row(n).querySelector('.amt').firstChild.textContent,
     who: () => c.q('.who')?.textContent,
-    async click(s) { const el = typeof s === 'string' ? c.q(s) : s; if (!el) throw new Error(label + ' missing ' + s); if (el.disabled) throw new Error(label + ' disabled ' + s); el.click(); await sleep(120); },
+    async click(s) { let el = typeof s === 'string' ? c.q(s) : s; if (!el) throw new Error(label + ' missing ' + s); for (let t = 0; el.disabled && t < 60; t++) { await sleep(50); if (typeof s === 'string' && c.q(s)) el = c.q(s); } if (el.disabled) throw new Error(label + ' disabled ' + s); el.click(); await sleep(120); },
     async until(fn, m, ms = 3000) { const t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return; } catch (e) {} await sleep(40); } throw new Error(label + ' timed out: ' + m); },
     close() { w.close(); }
   };
@@ -60,7 +60,7 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   ok(siva.q('[data-mb="3"]').classList.contains('on'), 'buy-ins allowed defaults to 3');
   await siva.click(siva.q('[data-mb="2"]'));
   await siva.click('#start');
-  for (const c of [ana, ben, cal, dev]) await c.until(() => c.text().includes('Game 1 · started'), c.label + ' sees game 1 and start time');
+  for (const c of [ana, ben, cal, dev]) await c.until(() => c.text().includes('Game 1 · since'), c.label + ' sees game 1 and start time');
   ok(true, 'all phones show game number and start time');
   // Cal steps away himself
   await cal.click(cal.row('Cal')); await cal.click('#s-away');
@@ -136,10 +136,10 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await ben.until(() => ben.who() === 'Your turn', 'ben sb'); await ben.click('#a-call');
   // Cal away -> folds; flop
   await siva.until(() => siva.q('.street')?.textContent === 'Flop', 'flop');
-  ok(siva.q('#cap-board')?.textContent === 'Capture the flop', 'dealer prompted to capture the flop');
-  ok(!ana.q('#cap-board'), 'players get no capture prompt');
-  await siva.click('#cap-board'); await sleep(100);
-  ok(siva.w.__camOpened === 1 && siva.q('img.snap'), 'camera opens and the photo shows above the card grid');
+  ok(siva.q('#tap-board')?.textContent === 'Enter the flop', 'dealer prompted to enter the flop');
+  ok(!ana.q('#tap-board'), 'players get no enter prompt');
+  ok(!siva.q('#cap-board') && !siva.w.__camOpened, 'no camera button');
+  await siva.click('#tap-board'); await sleep(100);
   ok(siva.q('.ranks') && !siva.q('.deck'), 'rank then suit picker shown');
   await pickCards(siva, ['As', 'Kd', '7h']);
   ok(!siva.q('.slots'), 'flop saved by itself after 6 taps');
@@ -152,7 +152,7 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
     const st = siva.q('.street')?.textContent; if (!siva.q('.street') || siva.who() === 'Showdown') break;
     if (k < 3) { const t = siva.text(); const i = t.indexOf('Tap the board'); console.log('CTX', k, st, JSON.stringify(t.slice(Math.max(0,i-120), i+60))); }
     if (siva.q('#tap-board')) {
-      ok(/Capture the (turn|river)/.test(siva.q('#cap-board').textContent), 'prompt: ' + siva.q('#cap-board').textContent);
+      ok(/Enter the (turn|river)/.test(siva.q('#tap-board').textContent), 'prompt: ' + siva.q('#tap-board').textContent);
       await siva.click('#tap-board');
       const need = siva.w.__poker.R.game.hand.board.length === 3 ? ['2c'] : ['9s'];
       await pickCards(siva, need); continue;
@@ -165,11 +165,11 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await ben.click([...ben.w.document.querySelectorAll('[data-show]')].find(b => b.textContent.includes('Ben')));
   ok(ben.q('[data-r="A"]') && !ben.q('[data-r="A"]').disabled, 'ace still open for Ben');
   await pickCards(ben, ['Ah', 'Ad']);
-  await siva.until(() => [...siva.w.document.querySelectorAll('[data-cap]')].some(b => b.textContent === "Capture Siva's cards"), 'capture prompt for each player');
-  ok(![...siva.w.document.querySelectorAll('[data-cap]')].some(b => b.textContent.includes('Ben')), 'no capture prompt for Ben, who already entered his');
+  await siva.until(() => [...siva.w.document.querySelectorAll('[data-show]')].some(b => b.textContent === "Enter Siva's cards"), 'enter prompt for each player');
+  ok([...siva.w.document.querySelectorAll('[data-show]')].some(b => b.textContent === "Change Ben's cards"), 'Ben already entered his');
   for (const [n, cs] of [['Siva', ['Ks', 'Kh']], ['Ana', ['Qc', 'Jc']], ['Dev', ['7s', '7d']]]) {
-    await siva.until(() => [...siva.w.document.querySelectorAll('[data-cap]')].find(b => b.textContent.includes(n)), 'cap btn ' + n);
-    await siva.click([...siva.w.document.querySelectorAll('[data-cap]')].find(b => b.textContent.includes(n))); await sleep(80);
+    await siva.until(() => [...siva.w.document.querySelectorAll('[data-show]')].find(b => b.textContent === `Enter ${n}'s cards`), 'enter btn ' + n);
+    await siva.click([...siva.w.document.querySelectorAll('[data-show]')].find(b => b.textContent === `Enter ${n}'s cards`)); await sleep(80);
     await pickCards(siva, cs);
   }
   ok(siva.w.__poker.R.game.hand.board.join() === 'As,Kd,7h,2c,9s', 'board saved as A♠ K♦ 7♥ 2♣ 9♠');
@@ -190,7 +190,9 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   for (const n of ['rose', 'gali']) { host.q('#newname').value = n; host.q('#addf').dispatchEvent(new host.w.Event('submit', { cancelable: true })); await host.until(() => host.q(`[data-n="${n}"]`), 'r2 add ' + n); }
   await host.click('#start'); await host.click('#deal');
   await host.until(() => host.w.document.querySelectorAll('.seat').length === 2, 'two seats only');
-  ok(host.who()?.startsWith('Acting for'), 'host acts for players without a seat of their own');
+  ok(host.who()?.startsWith('Action on') && host.q('#actd') && !host.q('#actd').open, 'host sees a folded "Action on" line for players');
+  host.q('#actd').open = true; host.q('#actd').dispatchEvent(new host.w.Event('toggle')); await sleep(50);
+  ok(host.q('#actd').open && host.q('#a-fold'), 'tapping it opens the action buttons');
   const roseP = client('rosephone', { room: 'r2' });
   await roseP.until(() => roseP.q('#i-coord'), 'player phone offers I run the game');
   ok(![...roseP.w.document.querySelectorAll('[data-me]')].some(b => b.textContent.includes('Coordinator')), 'no coordinator name button');
@@ -203,6 +205,36 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await old.until(() => old.text().includes('rose · running the game'), 'legacy coordinator now plays as rose');
   ok(true, 'old room fixed: coordinator plays as rose');
   [host, roseP, old].forEach(c => c.close());
+  // ---- older room format (before Jan 1 2027): undo kept as one text list; a game mid-way ----
+  {
+    const cur = db.dump().rooms.main; // copy the live test game into an old-format room
+    const st = JSON.parse(cur.state); delete st._sv; st._rev = 1;
+    const undoList = Object.keys(cur.undo || {}).sort().map(k => cur.undo[k]).map(x => { const o = JSON.parse(x); if (o) delete o._sv; return JSON.stringify(o); });
+    ok(undoList.length >= 2, 'old-format room has undo history (' + undoList.length + ')');
+    await fetch(URLDB + '/rooms/r4.json', { method: 'PUT', body: JSON.stringify({ rev: 1, state: JSON.stringify(st), undo: JSON.stringify(undoList) }) });
+    const stacks = JSON.stringify(st.game.players.map(p => [p.name, p.stack]));
+    const co4 = client('co4', { room: 'r4', store: { 'pokerRoom.coord.r4': '1', 'pokerRoom.me.r4': 'Siva' } });
+    const pl4 = client('pl4', { room: 'r4', store: { 'pokerRoom.me.r4': 'Ana' } });
+    try { await co4.until(() => co4.q('.pl'), 'old room opens on new page'); } catch (e) { console.log('CO4', co4.text().slice(0, 300)); throw e; }
+    await pl4.until(() => pl4.q('.pl'), 'player opens old room');
+    ok(JSON.stringify(co4.w.__poker.R.game.players.map(p => [p.name, p.stack])) === stacks, 'stacks read correctly from old room');
+    await co4.until(() => !co4.q('#undo').disabled, 'undo history counted from old room');
+    const before = db.stats();
+    await co4.click('#deal');
+    const writeSt = await (async () => { await co4.until(() => typeof db.dump().rooms.r4.undo === 'object', 'undo moved to separate entries'); return db.dump().rooms.r4; })();
+    ok(db.stats().puts === before.puts + 1, 'first save converts the room once (one full write)');
+    ok(JSON.parse(writeSt.state)._sv === 3 && Object.keys(writeSt.undo).length <= 20, 'room now in new format, undo kept to 20');
+    { const ks = Object.keys(writeSt.undo).sort(); const prev = JSON.parse(writeSt.undo[ks.at(-1)]);
+      ok(JSON.stringify(prev.game.players.map(p => [p.name, p.stack])) === stacks && JSON.parse(writeSt.state).game.hand, 'no stacks lost in the move; hand dealt on top'); }
+    const b2 = db.stats();
+    await co4.click('#undo');
+    await co4.until(() => db.stats().writes > b2.writes, 'undo saved');
+    ok(db.stats().puts === b2.puts && db.stats().patches > b2.patches, 'later saves are small updates');
+    await pl4.until(() => JSON.stringify(pl4.w.__poker.R.game.players.map(p => [p.name, p.stack])) === stacks, 'player phone in step after undo');
+    const room = db.dump().rooms.r4;
+    ok(room.rev === JSON.parse(room.state)._rev, 'save number matches the state');
+    [co4, pl4].forEach(c => c.close());
+  }
   // end game: everyone sees summary
   await siva.click('#menu'); await siva.click('#m-end'); await siva.click('#ok');
   await ana.until(() => ana.text().includes('Game 1 summary'), 'players see final summary');
