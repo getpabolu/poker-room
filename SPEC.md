@@ -47,9 +47,12 @@ The Foundational list above was confirmed by Siva on Dec 30, 2026. The new stora
 | Role | Who | Can do |
 |---|---|---|
 | Coordinator | A role on one phone, not a seat. Whoever set up the room, or taps *I'm running the game*. They may also be one of the players (for example rose), or not play at all | Add and delete names, start and end games, set buy-in and blinds, deal each hand, act for any player, enter board and shown cards, pay pots, rebuy, remove players, undo, reset the room, turn on read-aloud |
-| Player | Anyone who taps their name | Act on their own turn, mark themselves away or back, leave between hands, enter their own shown cards at showdown, view the summary |
+| Co-host | Any seated player the coordinator (or another host) makes a co-host. Decided by Siva on Jan 1, 2027 | Everything the coordinator can do, on their own phone |
+| Player | Anyone who taps their name | Queue an action ahead of their turn, act on their own turn, mark themselves away or back, leave between hands, enter their own shown cards at showdown, view the summary |
 
 Identity is a name button. There is no login: anyone with the link can tap any name, or tap *I'm running the game* (it asks to confirm). The phone remembers the choice (Menu > Switch name, or *Change who you are* for the coordinator).
+
+**Hosts (Siva's decision, Jan 1, 2027):** any host can tap a seated player and choose *Make co-host*, or *Remove as host* for anyone on the host list, including themselves, as long as at least one host remains. The host list is stored in the room as `hosts` (player names). The coordinator phone counts as a host on its own when it isn't playing; when it plays as a name, that name must stay on the list for the phone to keep its controls. Menu shows who the hosts are.
 
 The coordinator never gets a seat for the role itself. If they play, they are linked to their player name (`coordAs`): their seat sits at the bottom of their table, they act as that player on their turn, and they keep the coordinator controls. If they don't play, their phone shows seat 1 at the bottom and they can still act for anyone.
 
@@ -66,8 +69,9 @@ The coordinator never gets a seat for the role itself. If they play, they are li
    - **Middle of the table**: the street (Pre-flop, Flop, Turn, River, Showdown) and the board cards. The coordinator taps the board to enter cards.
    - **Controls**: no fixed card or panel. A single line ("Your turn · $4 to call · stack $96" or "Waiting for Ravi") and, on your turn, one row of four buttons at the bottom edge.
    - Action panel (bottom): on your turn *All in*, *Bet/Raise…*, *Fold*, *Check* or *Call $X*. Others see "Waiting for <name>". The coordinator sees a folded "Action on <name>" line and can open it to act for anyone.
-   - **Cards dealt check**: when a betting round ends and the hand moves to the flop, turn or river, nobody can act until the coordinator confirms the cards are on the table. The coordinator's phone shows *Flop dealt?* (or *Turn* / *River*) with one gold button, *Flop dealt*. Tapping it logs "Flop dealt" in the hand and opens the card picker straight away; *Cancel* skips card entry and leaves *Enter the flop* as a prompt. Other phones show "Waiting for the flop". There is no check when everyone is all in and the rest of the board is run out. Undo brings the check back.
+   - **Cards dealt check**: when a betting round ends and the hand moves to the flop, turn or river, nobody can act until the coordinator confirms the cards are on the table. The coordinator's phone shows *Flop dealt?* (or *Turn* / *River*) with one gold button, *Flop dealt*. Tapping it logs "Flop dealt" in the hand; entering the cards stays optional (see Cards). Other phones show "Waiting for the flop". There is no check when everyone is all in and the rest of the board is run out. Undo brings the check back.
    - Raise panel: amount is the total for the round; minus/plus by one big blind; presets Min, ½ pot, Pot, 2×.
+   - **Queue your action ahead of your turn** (players in the hand, on their own phone): while someone else is acting, or while the host is dealing the next street, three buttons show under "Waiting for…": *Check/Fold*, *Check* (or *Call $X* when there's a bet to you) and *Fold*. Tap one to queue it, tap it again to cancel, or tap another to change it, any time before your turn. When your turn comes it plays at once. Rules: *Check/Fold* checks if checking is free and otherwise folds; *Check* plays only if checking is still free; *Call $X* plays only if the amount to call is still exactly $X; *Fold* always folds. If the bet changed so a queued Check or Call no longer fits, it is dropped, your phone says so, and you choose on your turn. A queued action lasts for one street. No one else's phone shows what you queued. Raises can't be queued. If one player's action sets off queued actions, one Undo takes back all of them.
    - Between hands: the coordinator taps *Deal hand N*; the next dealer and blinds are previewed.
 5. **Showdown**: board and shown cards are entered, the app names each hand and pre-selects the winner of each pot, and the coordinator taps *Pay*. The coordinator can override by tapping winners (two or more splits the pot).
 6. **End game**: everyone sees the final summary; the game goes into Past games and the next game number is offered.
@@ -106,7 +110,7 @@ Summary per player: buys, amount bought in, current chips, net (+/−). Chips in
 
 ## Cards · Middle
 
-- **Enter prompts (coordinator)**: a gold button above the action buttons says *Enter the flop*, *Enter the turn* or *Enter the river* and opens the card picker. At showdown, *Enter <name>'s cards* buttons sit with the winner picker. No camera (dropped on Jan 1, 2027).
+- **Entering cards is optional** (Siva, Jan 1, 2027): on a host's phone the empty board slots for the current street glow gold. Tapping the board opens the card picker; the host can ignore it and play goes on. There is no Enter button in the bottom bar. At showdown, *Enter <name>'s cards* buttons sit with the winner picker and are optional too (winners can be picked by hand). No camera (dropped on Jan 1, 2027).
 - **Card picker**: tap the rank, then the suit: two taps per card, no scrolling. Cards already on the table are greyed out; if a rank has only one free suit it is added on the first tap. The picker saves by itself once every slot is filled (flop: 6 taps). Tap a card in its slot to take it out.
 - Board cards allowed: 0 pre-flop, 3 on the flop, 4 on the turn, 5 on the river or at showdown.
 - Players may enter their own shown cards at showdown.
@@ -139,6 +143,10 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Jan 1 | Camera button dropped; *Enter the flop* etc. open the card picker | Siva's request |
 | Jan 1 | Slim header: pot, then *Hand · Game · since*; pot not repeated on the table | Save space at the top |
 | Jan 1 | Undo and Menu as icons | Siva's request |
+| Jan 1 | Card entry optional: board glows gold for hosts, no Enter button | Siva didn't want to be pushed to enter cards |
+| Jan 1 | Co-hosts: any seated player can be made a host; at least one host always remains | Siva's decision (Roles, Foundational) |
+| Jan 1 | Players can queue Check/Fold, Check, Call $X or Fold before their turn | Saves time at the table; Siva's request |
+| Jan 1 | Performance fixes confirmed in live play | Siva |
 | Jan 1 | Coordinator confirms the flop, turn and river were dealt before anyone acts | Siva's request; keeps the app in step with the real table |
 | Jan 1 | Menu moved to the top bar; Undo to the bottom-left corner of the table | Frees the bottom row; Siva chose bottom-left for Undo |
 | Jan 1 | Coordinator's buttons for others folded into *Action on <name>* | Less clutter; own turn stays open |
@@ -162,7 +170,8 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 - **Action buttons**: one row along the bottom edge: *All in*, *Bet/Raise…*, *Fold*, *Check/Call*. Check/Call is bottom right, where the thumb rests; All in is at the far left so it isn't tapped by accident. No fixed card behind them: the table shows through above.
 - **Your seat** is at the bottom of the table, so the seat you tap most is closest.
 - **Raise panel**: presets on top, then minus/plus, then *Back* and *Raise to $X* at the bottom right.
-- **Enter prompts** (*Enter the flop*, etc.) appear in the bottom bar, above the action buttons.
+- **Card entry** has no button in the bottom bar; the board glows gold for hosts instead.
+- **Queued actions**: three buttons in the bottom bar while you wait for your turn.
 - **Coordinator acting for others**: one folded line *Action on <name> · $X to call*; tap it to open that player's buttons. When it is the coordinator's own seat's turn, *Your turn* shows with the buttons open.
 - **Card picker, menus and player options** open as sheets from the bottom; the card picker puts the suits and *Save* lowest.
 - **Lobby**: *Start game N* is pinned to the bottom bar.
@@ -187,6 +196,7 @@ A change only to the docs (`SPEC.md`, `TEST-SCENARIOS.md`) needs no new version.
 - **Hosting**: static files on GitHub Pages from this repo (`index.html`, `config.js`).
 - **Database**: Firebase Realtime Database `poker-room-6c46c`, Singapore. Address in `config.js`.
 - **Access**: plain REST over HTTPS. Phones listen with a live stream (EventSource) to `/rooms/<room>/state`, and also read the tiny `/rooms/<room>/rev` every 2 seconds (10 seconds when the page is in the background), fetching the state only when it has changed. Some phones (seen on Firefox for Android) don't get the stream, so the 2-second check keeps them close.
+- **Performance (confirmed in live play):** Siva confirmed on Jan 1, 2027 that the faster saves and 2-second check fixed the slowness seen on Dec 31.
 - **Saving**: the phone that acts shows the result straight away, then saves. Each save is a small update (PATCH) of `rev`, `state`, one new undo entry and the removal of the oldest, not the whole room. Saves from one phone run one after another.
 - **Document** `/rooms/main`:
   - `rev`: number, increases by exactly 1 on every save.
@@ -199,6 +209,8 @@ A change only to the docs (`SPEC.md`, `TEST-SCENARIOS.md`) needs no new version.
 - **Concurrency**: every change is read, applied and written back with `rev + 1`. The database rules refuse a write whose `rev` is not exactly one more than the stored one, so two phones acting at once can't overwrite each other; the loser re-reads and tries again, and a stale action ("the table moved on") is dropped. Phones ignore a late update older than what they show.
 - **Rules** (`database.rules.json`): only `/rooms/<room>` is readable and writable, and only with the `rev` check. Anyone with the database address can read or change a room.
 - **Test rooms**: `?room=<name>` on the link uses a separate room (used for testing; `selftest2` exists).
+- Room field `hosts` (added Jan 1, 2027, optional): player names who are hosts. Rooms without it treat `coordAs` as the only named host.
+- Hand fields `pre` and `preDrop` (added Jan 1, 2027, optional): queued actions by player id (`{t, amt, street}`), and the ones dropped because the bet changed.
 - **Game state** (inside `state.game`), hand field `dealt` (added Jan 1, 2027, optional): which streets the coordinator confirmed as dealt, e.g. `{"1":true}`. Older saved hands simply lack it; a hand already on the flop when this ships asks for one confirmation.
 - **Game state** (inside `state.game`): players (id, name, stack, buys, away, removed), dealer seat, hand number, settings, the current hand (street, order, bets this round, total contributions, folded, all-in, acted, current bet, minimum raise, player to act, board, shown cards, log) and the last result.
 

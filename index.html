@@ -172,6 +172,14 @@ header.top .wrap{padding-block:4px;min-height:0}
 header.top .menu-top{margin-left:auto;flex:0 0 auto;width:48px;height:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:inherit}
 .felt-wrap .undo-t{position:absolute;left:0;bottom:0;z-index:3;width:48px;height:48px;min-height:48px;min-width:48px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(10,42,31,.92)}
 .felt-wrap .undo-t:disabled{opacity:.4}
+/* optional card entry: empty board slots glow for hosts */
+.centre .board.want .card.glow{border:2px solid var(--gold);box-shadow:0 0 10px rgba(245,197,66,.75);animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 3px rgba(245,197,66,.3)}}
+@media (prefers-reduced-motion:reduce){.centre .board.want .card.glow{animation:none}}
+/* actions queued ahead of your turn */
+.pre{margin:2px 0 6px}
+.pre .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.pre .chip{min-height:44px;justify-content:center}
 /*END*/
 </style>
 </head>
@@ -587,7 +595,11 @@ try { me = localStorage.getItem(ME_KEY) || ''; iAmCoord = localStorage.getItem(C
 const ui = { raise: false, raiseTo: 0, picks: [], showLog: false, sel: null, cfg: null, editRoster: false };
 
 // the coordinator is a role on one phone, not a seat; they may also be one of the players (R.coordAs)
-const isCoord = () => !!(R && iAmCoord);
+// hosts: the phone set up as coordinator, plus any players named in R.hosts (co-hosts)
+const hostList = S => S ? (S.hosts || (S.coordAs ? [S.coordAs] : [])) : [];
+const isCoord = () => !!(R && ((iAmCoord && (!R.coordAs || hostList(R).includes(R.coordAs))) || (me && me !== NOT_PLAYING && hostList(R).includes(me))));
+// hosts left after a change: named hosts, plus the coordinator phone when it isn't tied to a player
+const hostCount = S => hostList(S).length + (S.coordAs ? 0 : 1);
 const coordName = () => (R && R.coordAs) || 'the coordinator';
 const meLabel = () => me && me !== NOT_PLAYING ? me : 'Coordinator';
 function setCoord(v) { iAmCoord = v; try { v ? localStorage.setItem(COORD_KEY, '1') : localStorage.removeItem(COORD_KEY); } catch (e) {} }
@@ -759,7 +771,7 @@ if (typeof MutationObserver !== 'undefined') {
 }
 
 // ---------- new version notice ----------
-const APP_VERSION = '2027-01-01.3';
+const APP_VERSION = '2027-01-01.4';
 let newVersion = false;
 async function checkVersion() {
   try {
@@ -863,6 +875,34 @@ function pickCards(title, max, exact, start, used, onSave, photo) {
   draw();
 }
 
+// ---------- actions queued ahead of a player's turn ----------
+// Check/Fold: checks if free, else folds. Check: only if still free. Call $X: only if the amount is unchanged.
+// Fold: folds. A queued action that no longer fits is dropped and the player chooses again.
+// Queued actions last for one street only.
+function actAndFire(G, type, to) {
+  const H = G.hand, hn = H.no, st = H.street, id = H.toAct;
+  if (H.preDrop) delete H.preDrop[id];
+  if (H.pre) delete H.pre[id];
+  E.act(G, type, to);
+  if (G.hand && G.hand.no === hn && G.hand.street !== st) { G.hand.pre = {}; G.hand.preDrop = {}; }
+  firePre(G);
+}
+function firePre(G) {
+  for (let k = 0; k < 20; k++) {
+    const H = G.hand;
+    if (!H || H.stage !== 'bet' || waitingDeal(H) || !H.pre) return;
+    const L = E.legal(G); if (!L) return;
+    const p = H.pre[L.id]; if (!p) return;
+    delete H.pre[L.id];
+    if (p.street !== H.street) return;
+    const type = p.t === 'cf' ? (L.canCheck ? 'check' : 'fold') : p.t === 'check' ? (L.canCheck ? 'check' : null) : p.t === 'call' ? (!L.canCheck && L.toCall === p.amt ? 'call' : null) : p.t === 'fold' ? 'fold' : null;
+    if (!type) { H.preDrop = Object.assign({}, H.preDrop, { [L.id]: p.t === 'call' ? `call ${money(p.amt)}` : p.t }); return; }
+    const hn = H.no, st = H.street;
+    E.act(G, type);
+    if (G.hand && G.hand.no === hn && G.hand.street !== st) { G.hand.pre = {}; G.hand.preDrop = {}; }
+  }
+}
+
 // a betting round has ended and the next street's cards haven't been confirmed as dealt
 const waitingDeal = H => !!(H && H.stage === 'bet' && !H.runout && H.street > 0 && !(H.dealt || {})[H.street]);
 
@@ -926,7 +966,7 @@ function renderCoordWho() {
     <p class="muted">You run the game from this phone. If you also play, tap your name so your seat is at the bottom and you act on your turn.</p>
     <div class="names">${names.map(n => `<button data-as="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     <p><button class="ghost" id="as-none" style="width:100%">I'm not playing</button></p></div>` });
-  const choose = n => tx(S => { S.coordAs = n === NOT_PLAYING ? null : n; S.v = 2; }, { keepUndo: false }).then(ok => { if (ok) pick(n); });
+  const choose = n => tx(S => { const old = S.coordAs, nw = n === NOT_PLAYING ? null : n; S.hosts = hostList(S).filter(h => h !== old).concat(nw ? [nw] : []).filter((h, i, a) => a.indexOf(h) === i); S.coordAs = nw; S.v = 2; }, { keepUndo: false }).then(ok => { if (ok) pick(n); });
   document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => choose(b.dataset.as));
   $('#as-none').onclick = () => choose(NOT_PLAYING);
 }
@@ -1047,14 +1087,8 @@ function renderTable() {
   const canAct = L && !needDeal && (co || (mine && mine.id === L.id));
   const sug = H && H.stage === 'showdown' ? E.suggest(G) : null;
   // what the dealer should enter next
-  let capPrompt = '';
-  if (co && H && !needDeal) {
-    const have = (H.board || []).length, want = E.boardMax(H);
-    if (want > have) {
-      const what = want === 3 && have === 0 ? 'the flop' : want === 4 && have === 3 ? 'the turn' : want === 5 && have === 4 ? 'the river' : 'the board';
-      capPrompt = `<div class="capture"><button class="gold" id="tap-board">Enter ${what}</button></div>`;
-    }
-  }
+  let capPrompt = ''; // card entry is optional: empty board slots glow gold for hosts instead of a prompt
+  const wantCards = co && H && !needDeal && (H.board || []).length < E.boardMax(H);
 
   // seats around an oval table; your own seat sits at the bottom, nearest your thumb
   const seated = G.players.filter(p => !p.removed);
@@ -1079,7 +1113,7 @@ function renderTable() {
     return seat + bet;
   }).join('');
   const centre = H ? `<div class="street">${H.stage === 'showdown' ? 'Showdown' : E.STREETS[H.street]}</div>
-      <${co ? 'button id="board-edit"' : 'div'} class="board" aria-label="Board cards${co ? ', tap to enter' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i], true) : `<span class="card${i < cards ? ' up' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>`
+      <${co ? 'button id="board-edit"' : 'div'} class="board${wantCards ? ' want' : ''}" aria-label="Board cards${co ? ', tap to enter (optional)' : ''}">${[0, 1, 2, 3, 4].map(i => (H.board || [])[i] ? cardHtml(H.board[i], true) : `<span class="card${i < cards ? ' up' : ''}${wantCards && i < E.boardMax(H) ? ' glow' : ''}"></span>`).join('')}</${co ? 'button' : 'div'}>`
     : `<div class="street">Hand ${G.handNo + 1}</div><div class="potc">${pv ? 'Ready to deal' : 'Waiting'}</div>`;
 
   let dock = '';
@@ -1126,11 +1160,21 @@ function renderTable() {
         <button class="gold" id="a-call" ${busy ? 'disabled' : ''}>${callTxt}</button>
       </div>`;
     const actKey = H.no + ':' + L.id;
-    dock = own ? `<div class="line"><span class="who">Your turn</span><span class="muted">${info}</span></div>${btns}`
+    const drop = own && H.preDrop && H.preDrop[L.id];
+    dock = own ? `<div class="line"><span class="who">Your turn</span><span class="muted">${info}</span></div>${drop ? `<p class="lastres">The bet changed, so your queued ${esc(drop)} was cancelled.</p>` : ''}${btns}`
       : `<details class="actd" id="actd" ${ui.actOpen === actKey || ui.raise ? 'open' : ''}><summary><span class="who">Action on ${esc(L.name)}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</span></summary>
         <div class="muted" style="margin:0 0 6px">Stack ${money(L.stack)}</div>${btns}</details>`;
   } else if (L) {
     dock = `<div class="line"><span class="who">Waiting for ${esc(L.name)}</span><span class="muted">${L.canCheck ? 'Nothing to call' : money(L.toCall) + ' to call'}</span></div>`;
+  }
+  // queue your own action ahead of your turn (also while waiting for the cards)
+  if (mine && H && H.stage === 'bet' && !H.runout && H.order.includes(mine.id) && !H.folded[mine.id] && !H.allin[mine.id] && (needDeal || (L && L.id !== mine.id))) {
+    const myTo = Math.min(Math.max(0, H.curBet - (H.bets[mine.id] || 0)), mine.stack);
+    const cur = H.pre && H.pre[mine.id] && H.pre[mine.id].street === H.street ? H.pre[mine.id] : null;
+    const opts = [['cf', 'Check/Fold', 0], myTo ? ['call', `Call ${money(myTo)}`, myTo] : ['check', 'Check', 0], ['fold', 'Fold', 0]];
+    const stale = cur && ((cur.t === 'call' && cur.amt !== myTo) || (cur.t === 'check' && myTo > 0));
+    dock += `<div class="pre"><span class="muted">${stale ? `The bet changed, so your queued ${cur.t === 'call' ? 'call of ' + money(cur.amt) : 'check'} won't play. Choose again:` : cur ? 'Queued for your turn. Tap again to cancel.' : 'Choose now, it plays on your turn:'}</span>
+      <div class="chips">${opts.map(([t, l, a]) => `<button class="chip${cur && cur.t === t && (t !== 'call' || cur.amt === a) ? ' on' : ''}" data-pre="${t}" data-amt="${a}" ${busy ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>`;
   }
 
   $('#app').innerHTML = shell({ head: gameHead(), body: `<main class="wrap">
@@ -1147,8 +1191,8 @@ function renderTable() {
   $('#deal') && ($('#deal').onclick = () => tx(S => { E.startHand(S.game); }));
   const boardSave = hn => cs => tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('That hand is over'); E.setBoard(S.game, cs); });
   $('#dealt') && ($('#dealt').onclick = () => { const hn = H.no, st = H.street;
-    tx(S => { const h = S.game.hand; if (!h || h.no !== hn || h.street !== st) throw new Error('The table moved on'); h.dealt = Object.assign({}, h.dealt, { [st]: true }); h.log.push(`${E.STREETS[st]} dealt`); })
-      .then(ok => { if (ok && R.game.hand && R.game.hand.no === hn && (R.game.hand.board || []).length < E.boardMax(R.game.hand)) $('#tap-board') && $('#tap-board').click(); });
+    tx(S => { const h = S.game.hand; if (!h || h.no !== hn || h.street !== st) throw new Error('The table moved on'); h.dealt = Object.assign({}, h.dealt, { [st]: true }); h.log.push(`${E.STREETS[st]} dealt`); firePre(S.game); })
+      ;
   });
   const capTitle = n => n === 3 ? 'Flop' : n === 4 ? 'Turn: all 4 board cards' : 'River: all 5 board cards';
   $('#tap-board') && ($('#tap-board').onclick = () => pickCards(capTitle(E.boardMax(H)), E.boardMax(H), false, H.board || [], E.usedCards(H, null, true), boardSave(H.no)));
@@ -1163,7 +1207,15 @@ function renderTable() {
   });
   // each action re-checks on fresh data that it is still this player's turn
   const act = (type, to) => { const id = L.id, hn = H.no;
-    tx(S => { if (waitingDeal(S.game.hand)) throw new Error('Waiting for the cards to be dealt'); const l = E.legal(S.game); if (!l || l.id !== id || S.game.hand.no !== hn) throw new Error('The table moved on. Check and try again.'); E.act(S.game, type, to); }); };
+    tx(S => { if (waitingDeal(S.game.hand)) throw new Error('Waiting for the cards to be dealt'); const l = E.legal(S.game); if (!l || l.id !== id || S.game.hand.no !== hn) throw new Error('The table moved on. Check and try again.'); actAndFire(S.game, type, to); }); };
+  document.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => {
+    const t = b.dataset.pre, amt = +b.dataset.amt || 0, id = mine.id, hn = H.no, st = H.street;
+    tx(S => { const h = S.game.hand; if (!h || h.no !== hn || h.street !== st) throw new Error('The table moved on');
+      const pre = Object.assign({}, h.pre); const cur = pre[id];
+      if (cur && cur.t === t && cur.street === st) delete pre[id]; else pre[id] = { t, amt, street: st };
+      h.pre = pre; if (h.preDrop) delete h.preDrop[id];
+      firePre(S.game); }, { keepUndo: false });
+  });
   $('#a-fold') && ($('#a-fold').onclick = () => act('fold'));
   $('#a-call') && ($('#a-call').onclick = () => act(L.canCheck ? 'check' : 'call'));
   $('#a-allin') && ($('#a-allin').onclick = () => act('allin'));
@@ -1217,6 +1269,7 @@ function playerSheet(id) {
       <p class="muted" style="margin:0">${p.away ? '' : 'Away players still post blinds and fold their hands automatically.'}</p>
       ${canRe ? `<button class="gold" id="s-re">Buy in again ${money(c.buyIn)} (${left} left)</button>` : (p.stack === 0 && left <= 0 && !canExtra ? '<p class="muted" style="margin:0">No buy-ins left.</p>' : (!co && p.stack === 0 && left > 0 ? `<p class="muted" style="margin:0">Ask ${esc(coordName())} to buy you in again.</p>` : ''))}
       ${canExtra ? `<button class="ghost" id="s-extra">Allow 1 extra buy-in</button>` : ''}
+      ${co ? (hostList(R).includes(p.name) ? `<button class="ghost" id="s-host">Remove as host</button>` : `<button class="ghost" id="s-host">Make co-host</button>`) : ''}
       ${inH ? '<p class="muted" style="margin:0">Leaving the game is possible between hands.</p>' : `<button class="ghost" id="s-rm">${p.name === me ? 'Leave the game' : 'Remove from the game'}</button>`}
       <button class="ghost" id="s-x">Close</button>
     </div>`);
@@ -1224,6 +1277,11 @@ function playerSheet(id) {
   const away = !p.away;
   $('#s-away').onclick = () => { close(); tx(S => E.setAway(S.game, id, away)); };
   $('#s-re') && ($('#s-re').onclick = () => { close(); tx(S => E.rebuy(S.game, id)); });
+  $('#s-host') && ($('#s-host').onclick = () => {
+    const isH = hostList(R).includes(p.name);
+    if (isH) ask(`Remove ${p.name} as host?`, p.name === me ? 'Your phone loses the deal, pay and undo controls.' : 'Their phone loses the deal, pay and undo controls.', 'Remove', () => tx(S => { const nx = hostList(S).filter(h => h !== p.name); if (nx.length + (S.coordAs ? 0 : 1) < 1) throw new Error('The table needs at least one host'); S.hosts = nx; }));
+    else ask(`Make ${p.name} a co-host?`, 'Their phone gets the deal, pay, undo and act-for-anyone controls.', 'Make co-host', () => tx(S => { S.hosts = hostList(S).concat(p.name); }));
+  });
   $('#s-extra') && ($('#s-extra').onclick = () => ask(`Allow ${p.name} 1 extra buy-in?`, `They can then buy in once more for ${money(c.buyIn)}. Each player can get this once.`, 'Allow', () => tx(S => E.grantExtra(S.game, id))));
   $('#s-rm') && ($('#s-rm').onclick = () => ask(p.name === me ? 'Leave the game?' : `Remove ${p.name}?`, `${p.name === me ? 'You leave' : 'They leave'} with ${money(p.stack)}. It stays in the summary.`, p.name === me ? 'Leave' : 'Remove', () => tx(S => E.removePlayer(S.game, id)), true));
 }
@@ -1249,7 +1307,7 @@ function ledgerSheet(d) {
 function menuSheet() {
   const G = R.game, H = G && G.hand, co = isCoord();
   sheet(`<h3>Menu</h3>
-    <p class="muted">${co ? (me && me !== NOT_PLAYING ? `You are ${esc(me)}, and you run the game.` : `You run the game and aren't playing.`) : `You are ${esc(me)}.`}</p>
+    <p class="muted">${co ? (me && me !== NOT_PLAYING ? `You are ${esc(me)}, and you ${iAmCoord && R.coordAs === me ? 'run' : 'co-host'} the game.` : `You run the game and aren't playing.`) : `You are ${esc(me)}.`}${co ? ` Hosts: ${esc(hostList(R).concat(R.coordAs ? [] : ['the coordinator phone']).join(', '))}.` : ''}</p>
     <div class="stackb">
       ${G ? '<button id="m-l">Summary: buys and who is up</button>' : ''}
       ${co && G && !H ? `<div class="row"><label class="grow">Small blind<input id="m-sb" type="number" inputmode="numeric" value="${G.cfg.sb}"></label><label class="grow">Big blind<input id="m-bb" type="number" inputmode="numeric" value="${G.cfg.bb}"></label></div>

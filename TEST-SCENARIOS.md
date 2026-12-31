@@ -63,10 +63,10 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 
 | # | Scenario | Steps | Expected | How |
 |---|---|---|---|---|
-| 6.1 | Enter prompts | Reach the flop as coordinator | "Enter the flop", then turn, river; players see no prompt | Auto, Live |
+| 6.1 | Optional card entry | Confirm the flop as host | Empty flop slots glow gold; no Enter button, no picker forced; players see no glow; tap the board to enter | Auto |
 | 6.2 | No camera | Look for a capture or camera button | None; the prompt opens the card picker | Auto |
 | 6.9 | Cards dealt check | Finish a betting round as coordinator | "Flop dealt?" shows; no action buttons on any phone; players see "Waiting for the flop" | Auto |
-| 6.10 | Confirm leads to cards | Tap Flop dealt | Card picker opens at once; Cancel leaves "Enter the flop"; "Flop dealt" in the hand log | Auto |
+| 6.10 | Confirm only | Tap Flop dealt | "Flop dealt" in the hand log; play goes on; card entry stays optional | Auto |
 | 6.11 | Turn and river | Play on to the turn and river | Same check before each | Auto |
 | 6.12 | All-in runout | Everyone all in before the river | No check; board goes straight to showdown | Manual |
 | 6.3 | Two-tap picker | Tap rank then suit for 3 cards | Flop saved after 6 taps, no scrolling | Auto, Live |
@@ -75,6 +75,19 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 | 6.6 | Players enter own cards | At showdown, a player taps Enter my cards | Their cards show at their seat | Auto |
 | 6.7 | Best hand | Board + all shown cards | App names each hand, pre-selects winners per pot; Pay pays them | Auto |
 | 6.8 | Hand ranking | Royal flush, wheel, full house, two pair, flush, high card, kickers | Named and ranked correctly | Auto (engine) |
+
+## 6b. Queued actions and co-hosts
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 6b.1 | Queue chips | Player waiting for their turn | Check/Fold, Check or Call $X, Fold; tap again cancels | Auto |
+| 6b.2 | Queued call and check play | SB queues Call $1, BB queues Check, dealer calls | Both play at once; flop reached; logged as normal actions | Auto |
+| 6b.3 | Queue while cards are dealt | Queue during "Flop dealt?" | Allowed; plays after the host confirms | Auto |
+| 6b.4 | Bet changes | Queued Check faces a bet; queued Check/Fold faces a bet | Check dropped and the player told on their turn; Check/Fold folds | Auto |
+| 6b.5 | Secret | Look at other phones | Nobody else sees what was queued | Auto |
+| 6b.6 | Make co-host | Host taps a seat > Make co-host | That phone gets Undo, act-for-anyone and the rest; Menu lists the hosts | Auto |
+| 6b.7 | Remove host | Host taps a co-host > Remove as host | Controls go away | Auto |
+| 6b.8 | Last host | Try to remove the only host | Refused: the table needs at least one host | Auto |
 
 ## 7. Buy-ins, away, leaving
 
@@ -94,7 +107,7 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 | 8.1 | Oval table | 2 to 8 players | Seats spread around the table without overlapping; street and board in the middle (pot only in the header) | Live (2 and 8 players) |
 | 8.2 | Your seat at the bottom | Open as any player | Your seat is bottom centre | Live |
 | 8.3 | No static card | Your turn | One status line and one row of 4 buttons; table visible above | Live |
-| 8.4 | Thumb reach | Right thumb only | Actions, enter prompts, Deal, Pay in the bottom area; Undo at the table's bottom-left; Menu in the top bar | Manual |
+| 8.4 | Thumb reach | Right thumb only | Actions, queued-action buttons, Deal, Pay in the bottom area; Undo at the table's bottom-left; Menu in the top bar | Manual |
 | 8.5 | Bottom seat visible | 7 players, small phone, your turn | Your seat at the bottom sits fully above the buttons and the last-result line | Live |
 | 8.6 | Icons | Look at the screen | Menu is a three-line icon at the right of the top bar; Undo is a round arrow in the bottom-left corner of the table (coordinator only) | Auto, Live |
 | 8.7 | Name and icon | Open the page; add to home screen | Title and header say Poker Buddy; icon is a gold PB on green | Live, Manual |

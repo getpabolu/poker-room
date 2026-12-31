@@ -90,9 +90,10 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await ana.until(() => ana.who() === 'Waiting for the flop', 'players wait for the flop');
   ok(!ana.q('#a-call'), 'first player to act cannot act before the flop is confirmed');
   await siva.click('#dealt');
-  await siva.until(() => siva.q('.ranks'), 'card picker opens straight after confirming');
-  await siva.click('#pk-x');
-  ok(siva.q('#tap-board')?.textContent === 'Enter the flop', 'skipped cards: Enter the flop stays as a prompt');
+  await siva.until(() => siva.q('.board.want .card.glow'), 'empty flop slots glow for the host');
+  ok(!siva.q('.ranks') && !siva.q('#tap-board'), 'no forced card entry: no picker, no Enter button');
+  ok(siva.w.document.querySelectorAll('.board .glow').length === 3, 'three slots glow on the flop');
+  ok(!ana.q('.board.want'), 'players see no glow');
   ok(siva.w.__poker.R.game.hand.log.includes('Flop dealt'), 'confirmation logged in the hand');
   // flop: Ana first
   await ana.until(() => ana.who() === 'Your turn', 'Ana first on flop');
@@ -150,7 +151,8 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   ok(!siva.q('#tap-board'), 'no enter prompt before the flop is confirmed');
   ok(!siva.q('#cap-board') && !siva.w.__camOpened, 'no camera button');
   await siva.click('#dealt'); await sleep(100);
-  ok(!ana.q('#tap-board'), 'players get no enter prompt');
+  await siva.until(() => siva.q('.board.want'), 'board glows');
+  await siva.click('#board-edit'); await sleep(100);
   ok(siva.q('.ranks') && !siva.q('.deck'), 'rank then suit picker shown');
   await pickCards(siva, ['As', 'Kd', '7h']);
   ok(!siva.q('.slots'), 'flop saved by itself after 6 taps');
@@ -162,10 +164,10 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
     await sleep(250);
     const st = siva.q('.street')?.textContent; if (!siva.q('.street') || siva.who() === 'Showdown') break;
     if (k < 3) { const t = siva.text(); const i = t.indexOf('Tap the board'); console.log('CTX', k, st, JSON.stringify(t.slice(Math.max(0,i-120), i+60))); }
-    if (siva.q('#dealt')) { await siva.click('#dealt'); await siva.until(() => siva.q('.ranks'), 'picker after dealt'); await siva.click('#pk-x'); }
-    if (siva.q('#tap-board')) {
-      ok(/Enter the (turn|river)/.test(siva.q('#tap-board').textContent), 'prompt: ' + siva.q('#tap-board').textContent);
-      await siva.click('#tap-board');
+    if (siva.q('#dealt')) { ok(/^(Turn|River) dealt\?$/.test(siva.who()), 'asked: ' + siva.who()); await siva.click('#dealt'); continue; }
+    if (siva.q('.board.want')) {
+      ok(siva.w.document.querySelectorAll('.board .glow').length === 1, 'one slot glows for the ' + st);
+      await siva.click('#board-edit');
       const need = siva.w.__poker.R.game.hand.board.length === 3 ? ['2c'] : ['9s'];
       await pickCards(siva, need); continue;
     }
@@ -246,6 +248,69 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
     const room = db.dump().rooms.r4;
     ok(room.rev === JSON.parse(room.state)._rev, 'save number matches the state');
     [co4, pl4].forEach(c => c.close());
+  }
+  // ---- actions queued ahead of a turn, and co-hosts ----
+  {
+    const h5 = client('h5', { room: 'r5' });
+    await h5.until(() => h5.q('#sr-name'), 'r5 setup');
+    h5.q('#sr').dispatchEvent(new h5.w.Event('submit', { cancelable: true }));
+    await h5.until(() => h5.q('#newname'), 'r5 lobby');
+    for (const n of ['amy', 'bob', 'cat']) { h5.q('#newname').value = n; h5.q('#addf').dispatchEvent(new h5.w.Event('submit', { cancelable: true })); await h5.until(() => h5.q(`[data-n="${n}"]`), 'r5 add ' + n); }
+    await h5.click('#start'); await h5.click('#deal');
+    const ph = {};
+    for (const n of ['amy', 'bob', 'cat']) { ph[n] = client('p5' + n, { room: 'r5', store: { 'pokerRoom.me.r5': n } }); }
+    for (const n in ph) await ph[n].until(() => ph[n].q('.pl'), n + ' at r5 table');
+    const H5 = () => h5.w.__poker.R.game.hand;
+    const first = h5.w.__poker.R.game.players.find(p => p.id === H5().toAct).name;
+    const others = ['amy', 'bob', 'cat'].filter(n => n !== first);
+    const nameOf = id => h5.w.__poker.R.game.players.find(p => p.id === id).name;
+    const sbN = nameOf(H5().sb), bbN = nameOf(H5().bb);
+    ok(first !== sbN && first !== bbN, 'three-handed: dealer acts first pre-flop');
+    // small blind queues Call $1, big blind queues Check, while the dealer is still to act
+    await ph[sbN].until(() => ph[sbN].q('[data-pre="call"]'), 'SB sees queue chips');
+    ok(ph[sbN].q('[data-pre="call"]').textContent === 'Call $1' && ph[sbN].q('[data-pre="cf"]') && ph[sbN].q('[data-pre="fold"]'), 'chips: Check/Fold, Call $1, Fold');
+    await ph[sbN].click('[data-pre="call"]');
+    await ph[sbN].until(() => ph[sbN].q('[data-pre="call"].on'), 'SB call queued');
+    await ph[sbN].click('[data-pre="call"]');
+    await ph[sbN].until(() => !ph[sbN].q('[data-pre="call"].on'), 'tap again cancels');
+    await ph[sbN].click('[data-pre="call"]');
+    await ph[bbN].until(() => ph[bbN].q('[data-pre="check"]'), 'BB sees Check chip');
+    await ph[bbN].click('[data-pre="check"]');
+    await ph[bbN].until(() => ph[bbN].q('[data-pre="check"].on'), 'BB check queued');
+    ok(!ph[first].text().includes('Queued') && !h5.q('[data-pre]'), 'nobody else sees queued actions');
+    await ph[first].until(() => ph[first].who() === 'Your turn', 'dealer turn');
+    await ph[first].click('#a-call');
+    await h5.until(() => h5.q('.street')?.textContent === 'Flop', 'queued call and check played at once: flop');
+    const lg = h5.w.__poker.R.game.hand.log.join('|');
+    ok(lg.includes(sbN + ' called $1') && lg.includes(bbN + ' checked'), 'queued actions logged as normal actions');
+    // flop: queue during the dealt check; a bet cancels a queued check, Check/Fold folds
+    await ph[bbN].until(() => ph[bbN].q('[data-pre="cf"]'), 'can queue while waiting for the flop');
+    await ph[bbN].click('[data-pre="cf"]');
+    await ph[first].click('[data-pre="check"]');
+    await h5.click('#dealt');
+    await ph[sbN].until(() => ph[sbN].who() === 'Your turn', 'SB first on flop');
+    await ph[sbN].click('#a-raise'); ph[sbN].q('#r-v').value = '4'; ph[sbN].q('#r-v').dispatchEvent(new ph[sbN].w.Event('change')); await ph[sbN].click('#r-go');
+    await ph[first].until(() => ph[first].who() === 'Your turn', 'dealer turn after the bet');
+    ok(H5().folded[H5().order.find(id => nameOf(id) === bbN)], 'queued Check/Fold folded when facing a bet');
+    ok(ph[first].text().includes('your queued check was cancelled'), 'queued check cancelled when the bet changed; told on their turn');
+    await ph[first].click('#a-call');
+    // co-host: host makes amy a co-host; amy's phone gets the host controls
+    await h5.until(() => h5.q('#dealt'), 'turn dealt check'); await h5.click('#dealt');
+    ok(!ph.amy.q('#undo'), 'amy has no host controls yet');
+    await h5.click(h5.row('amy')); await h5.click('#s-host'); await h5.click('#ok');
+    await ph.amy.until(() => ph.amy.q('#undo'), 'co-host gets undo');
+    ok(ph.amy.text().includes('Action on') || ph.amy.who() === 'Your turn', 'co-host can act for others');
+    await ph.amy.click('#menu'); ok(ph.amy.text().includes('co-host the game') && ph.amy.text().includes('Hosts: amy, the coordinator phone'), 'menu shows co-host and the host list'); ph.amy.w.document.querySelector('#layer').innerHTML = '';
+    // remove: allowed while another host remains
+    await h5.click(h5.row('amy')); ok(h5.q('#s-host').textContent === 'Remove as host', 'host can remove a co-host'); await h5.click('#s-host'); await h5.click('#ok');
+    await ph.amy.until(() => !ph.amy.q('#undo'), 'removed co-host loses controls');
+    // the last host can't be removed: make bob the only named host with no coordinator phone
+    const room = db.dump().rooms.r5, st = JSON.parse(room.state); st.coordAs = 'bob'; st.hosts = ['bob']; st._rev = room.rev + 1;
+    await fetch(URLDB + '/rooms/r5.json', { method: 'PATCH', body: JSON.stringify({ rev: room.rev + 1, state: JSON.stringify(st) }) });
+    await ph.bob.until(() => ph.bob.q('#undo'), 'bob is host by name');
+    await ph.bob.click(ph.bob.row('bob')); await ph.bob.click('#s-host'); await ph.bob.click('#ok'); await sleep(300);
+    ok(JSON.parse(db.dump().rooms.r5.state).hosts.join() === 'bob' && ph.bob.q('#undo'), 'the last host cannot be removed');
+    [h5, ...Object.values(ph)].forEach(c => c.close());
   }
   // end game: everyone sees summary
   await siva.click('#menu'); await siva.click('#m-end'); await siva.click('#ok');
