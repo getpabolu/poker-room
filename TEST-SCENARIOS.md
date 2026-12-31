@@ -90,9 +90,9 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 | 8.1 | Oval table | 2 to 8 players | Seats spread around the table without overlapping; street and board in the middle (pot only in the header) | Live (2 and 8 players) |
 | 8.2 | Your seat at the bottom | Open as any player | Your seat is bottom centre | Live |
 | 8.3 | No static card | Your turn | One status line and one row of 4 buttons; table visible above | Live |
-| 8.4 | Thumb reach | Right thumb only | Undo, Menu, actions, enter prompts, Deal, Pay all in the bottom area | Manual |
+| 8.4 | Thumb reach | Right thumb only | Actions, enter prompts, Deal, Pay in the bottom area; Undo at the table's bottom-left; Menu in the top bar | Manual |
 | 8.5 | Bottom seat visible | 7 players, small phone, your turn | Your seat at the bottom sits fully above the buttons and the last-result line | Live |
-| 8.6 | Icons | Look at the bottom bar | Undo is an arrow icon (coordinator only), Menu is a three-line icon | Auto, Live |
+| 8.6 | Icons | Look at the screen | Menu is a three-line icon at the right of the top bar; Undo is a round arrow in the bottom-left corner of the table (coordinator only) | Auto, Live |
 | 8.7 | Name and icon | Open the page; add to home screen | Title and header say Poker Buddy; icon is a gold PB on green | Live, Manual |
 
 ## 9. Sound, undo, sync

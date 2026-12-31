@@ -168,6 +168,10 @@ header.top .wrap{padding-block:4px;min-height:0}
 .actd summary::after{content:'▾';margin-left:auto;color:var(--dim)}
 .actd[open] summary::after{content:'▴'}
 .actd summary .who{font-size:17px}
+/* Jan 1: Menu in the top bar, Undo on the table */
+header.top .menu-top{margin-left:auto;flex:0 0 auto;width:48px;height:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:inherit}
+.felt-wrap .undo-t{position:absolute;left:0;bottom:0;z-index:3;width:48px;height:48px;min-height:48px;min-width:48px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(10,42,31,.92)}
+.felt-wrap .undo-t:disabled{opacity:.4}
 /*END*/
 </style>
 </head>
@@ -755,7 +759,7 @@ if (typeof MutationObserver !== 'undefined') {
 }
 
 // ---------- new version notice ----------
-const APP_VERSION = '2027-01-01.1';
+const APP_VERSION = '2027-01-01.2';
 let newVersion = false;
 async function checkVersion() {
   try {
@@ -868,9 +872,9 @@ function shell(inner, headerRight = '') {
 // bottom row for one-handed use: Undo on the left, Menu on the right
 const ICON_UNDO = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const ICON_MENU = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-function utilBar(withUndo) {
-  return `<div class="util">${withUndo ? `<button class="ghost icon" id="undo" aria-label="Undo" title="Undo" ${ui.undoCount && !busy ? '' : 'disabled'}>${ICON_UNDO}</button>` : '<span></span>'}<button class="ghost icon" id="menu" aria-label="Menu" title="Menu">${ICON_MENU}</button></div>`;
-}
+const menuBtn = () => `<button class="icon menu-top" id="menu" aria-label="Menu" title="Menu">${ICON_MENU}</button>`;
+// Undo sits in the bottom-left corner of the table, away from Call/Check on the right
+const undoBtn = () => `<button class="ghost icon undo-t" id="undo" aria-label="Undo" title="Undo" ${ui.undoCount && !busy ? '' : 'disabled'}>${ICON_UNDO}</button>`;
 
 function renderNoDb() {
   $('#app').innerHTML = `<div class="wrap"><h1>Poker Buddy</h1><p class="muted">This page isn't linked to a database yet.</p></div>`;
@@ -928,7 +932,7 @@ function gameHead() {
   const G = R.game, H = G && G.hand;
   const left = G ? `<div class="grow"><div class="pot"><small>Hand ${H ? H.no : G.handNo + 1} · Game ${G.no} · since ${clock(G.started)}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
     : `<div class="grow"><b>Poker Buddy</b><div class="muted">${isCoord() ? (me && me !== NOT_PLAYING ? esc(me) + ' · running the game' : 'Running the game') : esc(me)}</div></div>`;
-  return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '');
+  return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '') + menuBtn();
 }
 
 function renderLobby() {
@@ -960,13 +964,12 @@ function renderLobby() {
       <div class="chips">${presets.map(([s, b]) => `<button class="chip${cfg.sb === s && cfg.bb === b ? ' on' : ''}" data-bl="${s},${b}">$${s} / $${b}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><label class="grow">Small blind<input id="sb" type="number" inputmode="numeric" min="1" value="${cfg.sb}"></label><label class="grow">Big blind<input id="bb" type="number" inputmode="numeric" min="1" value="${cfg.bb}"></label></div>
       ${history()}</div>
-      <div class="dock"><div class="wrap"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button>${utilBar(false)}</div></div>`;
+      <div class="dock"><div class="wrap"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button></div></div>`;
   } else {
     body = `<div class="wrap"><h1>Waiting for game ${R.gameNo + 1}</h1>
       <p class="muted">${esc(coordName()[0].toUpperCase() + coordName().slice(1))} will start it. This page updates by itself.</p>
       ${last ? `<div class="result"><b>Game ${last.no}</b> ended at ${clock(last.end)}.</div>` : ''}
-      ${history()}</div>
-      <div class="dock"><div class="wrap">${utilBar(false)}</div></div>`;
+      ${history()}</div>`;
   }
   $('#app').innerHTML = shell({ head: gameHead(), body });
   $('#menu').onclick = menuSheet;
@@ -1121,10 +1124,10 @@ function renderTable() {
   }
 
   $('#app').innerHTML = shell({ head: gameHead(), body: `<main class="wrap">
-      <div class="felt-wrap"><div class="felt"></div>${rows}<div class="centre">${centre}</div></div>
+      <div class="felt-wrap"><div class="felt"></div>${rows}<div class="centre">${centre}</div>${co ? undoBtn() : ''}</div>
       ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:6px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </main>
-    <div class="dock slim"><div class="wrap">${capPrompt}${dock}${utilBar(co)}</div></div>` });
+    <div class="dock slim"><div class="wrap">${capPrompt}${dock}</div></div>` });
 
   $('#undo') && ($('#undo').onclick = () => tx(null, { undo: true }));
   $('#menu').onclick = menuSheet;

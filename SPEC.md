@@ -138,6 +138,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Jan 1 | Camera button dropped; *Enter the flop* etc. open the card picker | Siva's request |
 | Jan 1 | Slim header: pot, then *Hand · Game · since*; pot not repeated on the table | Save space at the top |
 | Jan 1 | Undo and Menu as icons | Siva's request |
+| Jan 1 | Menu moved to the top bar; Undo to the bottom-left corner of the table | Frees the bottom row; Siva chose bottom-left for Undo |
 | Jan 1 | Coordinator's buttons for others folded into *Action on <name>* | Less clutter; own turn stays open |
 | Jan 1 | *New version, tap to reload* notice | Nobody keeps an old copy |
 | Jan 1 | Renamed Poker Buddy with a PB icon; repo and link stay poker-room | Siva kept the link |
@@ -150,10 +151,11 @@ The coordinator can undo the last 20 changes (actions, deals, payouts, rebuys, a
 
 ## One-handed use (right thumb) · Middle, sizes Surface
 
-Everything you tap often sits in the bottom bar, where a right thumb reaches without shifting grip. The top of the screen only shows information.
+Everything you tap often sits in the bottom bar, where a right thumb reaches without shifting grip. The top of the screen shows information, plus the Menu icon.
 
-- **Header** (slim): the pot in bold (blinds between hands), with fine print *Hand N · Game N · since 10:54 PM*. The pot is not repeated in the table centre. No buttons.
-- **Bottom bar** (always, fixed to the bottom edge): an Undo arrow icon on the left (coordinator only), a three-line Menu icon on the right. The table is sized to fit above the bar, so no seat hides behind it.
+- **Header (top app bar)**, slim: the pot in bold (blinds between hands), with fine print *Hand N · Game N · since 10:54 PM*. The pot is not repeated in the table centre. The three-line Menu icon sits at its right end.
+- **Undo** (coordinator only): a round arrow icon in the bottom-left corner of the table, well away from Call/Check on the bottom right.
+- **Bottom bar** (fixed to the bottom edge): only the prompts and action buttons (or Deal, Pay, Start game). The table is sized to fit above it, so no seat hides behind it.
 - **Action buttons**: one row along the bottom edge: *All in*, *Bet/Raise…*, *Fold*, *Check/Call*. Check/Call is bottom right, where the thumb rests; All in is at the far left so it isn't tapped by accident. No fixed card behind them: the table shows through above.
 - **Your seat** is at the bottom of the table, so the seat you tap most is closest.
 - **Raise panel**: presets on top, then minus/plus, then *Back* and *Raise to $X* at the bottom right.
