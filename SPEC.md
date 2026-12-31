@@ -61,11 +61,12 @@ The coordinator never gets a seat for the role itself. If they play, they are li
    - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set the buy-in amount, how many buy-ins each player may use, and the blinds, then *Start game N*.
    - Players: "Waiting for game N", plus past games and their summaries.
 4. **Table** (a game is running)
-   - Header on every phone: game number, start time, hand number, pot (or blinds between hands). Undo and Menu are in the bottom bar.
+   - Header on every phone: pot (or blinds between hands), with *Hand N · Game N · since h:mm*, and the Menu icon on the right. The coordinator's Undo is at the table's bottom-left.
    - **Oval table**: players sit around a drawn poker table in seat order. Your own seat is always at the bottom, nearest your thumb (the coordinator sees seat 1 at the bottom if not playing). Each seat shows the name, stack, a D/SB/BB marker, and a tag (Away, All in, Folded, Out of chips). The player to act has a gold ring. Bets this round sit as gold chips between the seat and the middle.
-   - **Middle of the table**: the street (Pre-flop, Flop, Turn, River, Showdown), the pot, and the board cards. The coordinator taps the board to enter cards.
+   - **Middle of the table**: the street (Pre-flop, Flop, Turn, River, Showdown) and the board cards. The coordinator taps the board to enter cards.
    - **Controls**: no fixed card or panel. A single line ("Your turn · $4 to call · stack $96" or "Waiting for Ravi") and, on your turn, one row of four buttons at the bottom edge.
-   - Action panel (bottom): on your turn *All in*, *Bet/Raise…*, *Fold*, *Check* or *Call $X*. Others see "Waiting for <name>". The coordinator sees "Acting for <name>" and can act for anyone.
+   - Action panel (bottom): on your turn *All in*, *Bet/Raise…*, *Fold*, *Check* or *Call $X*. Others see "Waiting for <name>". The coordinator sees a folded "Action on <name>" line and can open it to act for anyone.
+   - **Cards dealt check**: when a betting round ends and the hand moves to the flop, turn or river, nobody can act until the coordinator confirms the cards are on the table. The coordinator's phone shows *Flop dealt?* (or *Turn* / *River*) with one gold button, *Flop dealt*. Tapping it logs "Flop dealt" in the hand and opens the card picker straight away; *Cancel* skips card entry and leaves *Enter the flop* as a prompt. Other phones show "Waiting for the flop". There is no check when everyone is all in and the rest of the board is run out. Undo brings the check back.
    - Raise panel: amount is the total for the round; minus/plus by one big blind; presets Min, ½ pot, Pot, 2×.
    - Between hands: the coordinator taps *Deal hand N*; the next dealer and blinds are previewed.
 5. **Showdown**: board and shown cards are entered, the app names each hand and pre-selects the winner of each pot, and the coordinator taps *Pay*. The coordinator can override by tapping winners (two or more splits the pot).
@@ -138,6 +139,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Jan 1 | Camera button dropped; *Enter the flop* etc. open the card picker | Siva's request |
 | Jan 1 | Slim header: pot, then *Hand · Game · since*; pot not repeated on the table | Save space at the top |
 | Jan 1 | Undo and Menu as icons | Siva's request |
+| Jan 1 | Coordinator confirms the flop, turn and river were dealt before anyone acts | Siva's request; keeps the app in step with the real table |
 | Jan 1 | Menu moved to the top bar; Undo to the bottom-left corner of the table | Frees the bottom row; Siva chose bottom-left for Undo |
 | Jan 1 | Coordinator's buttons for others folded into *Action on <name>* | Less clutter; own turn stays open |
 | Jan 1 | *New version, tap to reload* notice | Nobody keeps an old copy |
@@ -197,6 +199,7 @@ A change only to the docs (`SPEC.md`, `TEST-SCENARIOS.md`) needs no new version.
 - **Concurrency**: every change is read, applied and written back with `rev + 1`. The database rules refuse a write whose `rev` is not exactly one more than the stored one, so two phones acting at once can't overwrite each other; the loser re-reads and tries again, and a stale action ("the table moved on") is dropped. Phones ignore a late update older than what they show.
 - **Rules** (`database.rules.json`): only `/rooms/<room>` is readable and writable, and only with the `rev` check. Anyone with the database address can read or change a room.
 - **Test rooms**: `?room=<name>` on the link uses a separate room (used for testing; `selftest2` exists).
+- **Game state** (inside `state.game`), hand field `dealt` (added Jan 1, 2027, optional): which streets the coordinator confirmed as dealt, e.g. `{"1":true}`. Older saved hands simply lack it; a hand already on the flop when this ships asks for one confirmation.
 - **Game state** (inside `state.game`): players (id, name, stack, buys, away, removed), dealer seat, hand number, settings, the current hand (street, order, bets this round, total contributions, folded, all-in, acted, current bet, minimum raise, player to act, board, shown cards, log) and the last result.
 
 ## Limits · Foundational

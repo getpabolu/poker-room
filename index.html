@@ -759,7 +759,7 @@ if (typeof MutationObserver !== 'undefined') {
 }
 
 // ---------- new version notice ----------
-const APP_VERSION = '2027-01-01.2';
+const APP_VERSION = '2027-01-01.3';
 let newVersion = false;
 async function checkVersion() {
   try {
@@ -862,6 +862,9 @@ function pickCards(title, max, exact, start, used, onSave, photo) {
   };
   draw();
 }
+
+// a betting round has ended and the next street's cards haven't been confirmed as dealt
+const waitingDeal = H => !!(H && H.stage === 'bet' && !H.runout && H.street > 0 && !(H.dealt || {})[H.street]);
 
 // ---------- screens ----------
 function shell(inner, headerRight = '') {
@@ -1039,11 +1042,13 @@ function renderTable() {
   const L = E.legal(G);
   const pot = E.potTotal(G);
   const cards = H ? [0, 3, 4, 5][H.runout ? 3 : H.street] : 0;
-  const canAct = L && (co || (mine && mine.id === L.id));
+  // after each betting round the coordinator confirms the next cards were dealt before anyone acts
+  const needDeal = waitingDeal(H);
+  const canAct = L && !needDeal && (co || (mine && mine.id === L.id));
   const sug = H && H.stage === 'showdown' ? E.suggest(G) : null;
   // what the dealer should enter next
   let capPrompt = '';
-  if (co && H) {
+  if (co && H && !needDeal) {
     const have = (H.board || []).length, want = E.boardMax(H);
     if (want > have) {
       const what = want === 3 && have === 0 ? 'the flop' : want === 4 && have === 3 ? 'the turn' : want === 5 && have === 4 ? 'the river' : 'the board';
@@ -1105,6 +1110,11 @@ function renderTable() {
       <button class="gold" id="pay" style="width:100%;min-height:58px;margin-top:10px" ${ui.picks.every(x => x.length) && !busy ? '' : 'disabled'}>Pay the winner${ps.length > 1 || ui.picks.some(x => x.length > 1) ? 's' : ''}</button>`
       : `<p class="muted" style="margin:8px 0 0">${esc(coordName()[0].toUpperCase() + coordName().slice(1))} will pay the winner.</p>
       ${ps.map((pt, i) => `<div class="potpick"><b>${i ? 'Side pot ' + i : 'Main pot'} · ${money(pt.amt)}</b><div class="muted">${pt.elig.map(id => esc(E.P(G, id).name)).join(', ')}</div></div>`).join('')}`);
+  } else if (needDeal) {
+    const st = E.STREETS[H.street], what = st.toLowerCase();
+    dock = co ? `<div class="line"><span class="who">${st} dealt?</span><span class="muted">Confirm before anyone acts</span></div>
+        <div class="capture"><button class="gold" id="dealt" ${busy ? 'disabled' : ''}>${st} dealt</button></div>`
+      : `<div class="line"><span class="who">Waiting for the ${what}</span><span class="muted">${esc(coordName()[0].toUpperCase() + coordName().slice(1))} is dealing</span></div>`;
   } else if (L && canAct) {
     const callTxt = L.canCheck ? 'Check' : `Call ${money(L.toCall)}${L.callIsAllIn ? ' (all in)' : ''}`;
     const own = mine && mine.id === L.id;
@@ -1136,6 +1146,10 @@ function renderTable() {
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => playerSheet(b.dataset.p));
   $('#deal') && ($('#deal').onclick = () => tx(S => { E.startHand(S.game); }));
   const boardSave = hn => cs => tx(S => { if (!S.game.hand || S.game.hand.no !== hn) throw new Error('That hand is over'); E.setBoard(S.game, cs); });
+  $('#dealt') && ($('#dealt').onclick = () => { const hn = H.no, st = H.street;
+    tx(S => { const h = S.game.hand; if (!h || h.no !== hn || h.street !== st) throw new Error('The table moved on'); h.dealt = Object.assign({}, h.dealt, { [st]: true }); h.log.push(`${E.STREETS[st]} dealt`); })
+      .then(ok => { if (ok && R.game.hand && R.game.hand.no === hn && (R.game.hand.board || []).length < E.boardMax(R.game.hand)) $('#tap-board') && $('#tap-board').click(); });
+  });
   const capTitle = n => n === 3 ? 'Flop' : n === 4 ? 'Turn: all 4 board cards' : 'River: all 5 board cards';
   $('#tap-board') && ($('#tap-board').onclick = () => pickCards(capTitle(E.boardMax(H)), E.boardMax(H), false, H.board || [], E.usedCards(H, null, true), boardSave(H.no)));
   $('#board-edit') && ($('#board-edit').onclick = () => {
@@ -1149,7 +1163,7 @@ function renderTable() {
   });
   // each action re-checks on fresh data that it is still this player's turn
   const act = (type, to) => { const id = L.id, hn = H.no;
-    tx(S => { const l = E.legal(S.game); if (!l || l.id !== id || S.game.hand.no !== hn) throw new Error('The table moved on. Check and try again.'); E.act(S.game, type, to); }); };
+    tx(S => { if (waitingDeal(S.game.hand)) throw new Error('Waiting for the cards to be dealt'); const l = E.legal(S.game); if (!l || l.id !== id || S.game.hand.no !== hn) throw new Error('The table moved on. Check and try again.'); E.act(S.game, type, to); }); };
   $('#a-fold') && ($('#a-fold').onclick = () => act('fold'));
   $('#a-call') && ($('#a-call').onclick = () => act(L.canCheck ? 'check' : 'call'));
   $('#a-allin') && ($('#a-allin').onclick = () => act('allin'));

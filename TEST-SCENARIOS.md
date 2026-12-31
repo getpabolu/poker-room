@@ -65,6 +65,10 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 |---|---|---|---|---|
 | 6.1 | Enter prompts | Reach the flop as coordinator | "Enter the flop", then turn, river; players see no prompt | Auto, Live |
 | 6.2 | No camera | Look for a capture or camera button | None; the prompt opens the card picker | Auto |
+| 6.9 | Cards dealt check | Finish a betting round as coordinator | "Flop dealt?" shows; no action buttons on any phone; players see "Waiting for the flop" | Auto |
+| 6.10 | Confirm leads to cards | Tap Flop dealt | Card picker opens at once; Cancel leaves "Enter the flop"; "Flop dealt" in the hand log | Auto |
+| 6.11 | Turn and river | Play on to the turn and river | Same check before each | Auto |
+| 6.12 | All-in runout | Everyone all in before the river | No check; board goes straight to showdown | Manual |
 | 6.3 | Two-tap picker | Tap rank then suit for 3 cards | Flop saved after 6 taps, no scrolling | Auto, Live |
 | 6.4 | Used cards greyed | Open picker after the flop | Board cards can't be picked again | Auto |
 | 6.5 | Board limits | Try 4 cards on the flop | Refused | Auto (engine) |

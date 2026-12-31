@@ -84,6 +84,16 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await ana.until(() => ana.q('.street')?.textContent === 'Flop', 'flop');
   ok(ana.text().includes('Pot $18'), 'only one of the two simultaneous calls counted (pot $18)');
   ok(db.stats().denied >= 1, 'database refused the stale write');
+  // flop: nobody acts until the coordinator confirms the flop was dealt
+  await siva.until(() => siva.q('#dealt'), 'coordinator asked to confirm the flop');
+  ok(siva.who() === 'Flop dealt?' && !siva.q('#a-call'), 'coordinator sees "Flop dealt?" and no action buttons');
+  await ana.until(() => ana.who() === 'Waiting for the flop', 'players wait for the flop');
+  ok(!ana.q('#a-call'), 'first player to act cannot act before the flop is confirmed');
+  await siva.click('#dealt');
+  await siva.until(() => siva.q('.ranks'), 'card picker opens straight after confirming');
+  await siva.click('#pk-x');
+  ok(siva.q('#tap-board')?.textContent === 'Enter the flop', 'skipped cards: Enter the flop stays as a prompt');
+  ok(siva.w.__poker.R.game.hand.log.includes('Flop dealt'), 'confirmation logged in the hand');
   // flop: Ana first
   await ana.until(() => ana.who() === 'Your turn', 'Ana first on flop');
   await ana.click('#a-call'); // check
@@ -136,10 +146,11 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await ben.until(() => ben.who() === 'Your turn', 'ben sb'); await ben.click('#a-call');
   // Cal away -> folds; flop
   await siva.until(() => siva.q('.street')?.textContent === 'Flop', 'flop');
-  ok(siva.q('#tap-board')?.textContent === 'Enter the flop', 'dealer prompted to enter the flop');
-  ok(!ana.q('#tap-board'), 'players get no enter prompt');
+  await siva.until(() => siva.q('#dealt'), 'confirm flop dealt');
+  ok(!siva.q('#tap-board'), 'no enter prompt before the flop is confirmed');
   ok(!siva.q('#cap-board') && !siva.w.__camOpened, 'no camera button');
-  await siva.click('#tap-board'); await sleep(100);
+  await siva.click('#dealt'); await sleep(100);
+  ok(!ana.q('#tap-board'), 'players get no enter prompt');
   ok(siva.q('.ranks') && !siva.q('.deck'), 'rank then suit picker shown');
   await pickCards(siva, ['As', 'Kd', '7h']);
   ok(!siva.q('.slots'), 'flop saved by itself after 6 taps');
@@ -151,6 +162,7 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
     await sleep(250);
     const st = siva.q('.street')?.textContent; if (!siva.q('.street') || siva.who() === 'Showdown') break;
     if (k < 3) { const t = siva.text(); const i = t.indexOf('Tap the board'); console.log('CTX', k, st, JSON.stringify(t.slice(Math.max(0,i-120), i+60))); }
+    if (siva.q('#dealt')) { await siva.click('#dealt'); await siva.until(() => siva.q('.ranks'), 'picker after dealt'); await siva.click('#pk-x'); }
     if (siva.q('#tap-board')) {
       ok(/Enter the (turn|river)/.test(siva.q('#tap-board').textContent), 'prompt: ' + siva.q('#tap-board').textContent);
       await siva.click('#tap-board');
