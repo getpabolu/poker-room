@@ -89,6 +89,16 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 | 6b.7 | Remove host | Host taps a co-host > Remove as host | Controls go away | Auto |
 | 6b.8 | Last host | Try to remove the only host | Refused: the table needs at least one host | Auto |
 
+## 6c. Currency
+
+| # | Scenario | Steps | Expected | How |
+|---|---|---|---|---|
+| 6c.1 | Default and confirm | Open the lobby as host | $ selected; Start button ends "in $" | Auto |
+| 6c.2 | Symbols only | Look at the choice | Buttons show $ and ₹; no spelled names | Auto |
+| 6c.3 | Game in ₹ | Pick ₹, start, deal | Pot, stacks, bets, hand log, results and seat labels show ₹ on every phone; no $ amounts | Auto, Live |
+| 6c.4 | Switch mid-game | Menu > $ | Every phone switches; amounts unchanged | Auto |
+| 6c.5 | Old games | A game started before this | Shows $ | Auto (live game) |
+
 ## 7. Buy-ins, away, leaving
 
 | # | Scenario | Steps | Expected | How |

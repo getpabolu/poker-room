@@ -61,7 +61,7 @@ The coordinator never gets a seat for the role itself. If they play, they are li
 1. **Set up the room** (first visit only): the person running the game creates it. They can type their player name if they also play, or leave it empty. Creating the room doesn't add a seat.
 2. **Who are you?**: everyone taps their name from the list of buttons. Below the names, *I'm running the game* makes that phone the coordinator, which then asks *Are you playing too?* (tap your name or *I'm not playing*).
 3. **Lobby** (between games)
-   - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set the buy-in amount, how many buy-ins each player may use, and the blinds, then *Start game N*.
+   - Coordinator: pick the currency, **$** or **₹** (symbols only; $ is selected at the start of every game, and the Start button says which one, as in *Start game 3 with 7 players in $*, so the host confirms it by starting). Then add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set the buy-in amount, how many buy-ins each player may use, and the blinds, then *Start game N*.
    - Players: "Waiting for game N", plus past games and their summaries.
 4. **Table** (a game is running)
    - Header on every phone: the PB logo, pot (or blinds between hands), with *Hand N · Game N · since h:mm*, and the Menu icon on the right. The coordinator's Undo is at the table's bottom-left.
@@ -144,6 +144,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Jan 1 | Camera button dropped; *Enter the flop* etc. open the card picker | Siva's request |
 | Jan 1 | Slim header: pot, then *Hand · Game · since*; pot not repeated on the table | Save space at the top |
 | Jan 1 | Undo and Menu as icons | Siva's request |
+| Jan 1 | Game currency: $ or ₹, shown as the symbol; $ by default and confirmed on the Start button; changeable from Menu mid-game since it's display only | Siva's request |
 | Jan 1 | PB logo in the app bar; hand log moved to the top right, table slides down when it opens; seats kept inside the screen | Siva's request; the SB badge was cut off at the edge |
 | Jan 1 | Card entry optional: board glows gold for hosts, no Enter button | Siva didn't want to be pushed to enter cards |
 | Jan 1 | Co-hosts: any seated player can be made a host; at least one host always remains | Siva's decision (Roles, Foundational) |
@@ -173,6 +174,7 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 - **Your seat** is at the bottom of the table, so the seat you tap most is closest.
 - **Raise panel**: presets on top, then minus/plus, then *Back* and *Raise to $X* at the bottom right.
 - **Card entry** has no button in the bottom bar; the board glows gold for hosts instead.
+- **Currency** can be switched between $ and ₹ from Menu at any time, by a host. It only changes the symbol shown; amounts stay the same numbers.
 - **Queued actions**: three buttons in the bottom bar while you wait for your turn.
 - **Coordinator acting for others**: one folded line *Action on <name> · $X to call*; tap it to open that player's buttons. When it is the coordinator's own seat's turn, *Your turn* shows with the buttons open.
 - **Card picker, menus and player options** open as sheets from the bottom; the card picker puts the suits and *Save* lowest.
@@ -211,6 +213,7 @@ A change only to the docs (`SPEC.md`, `TEST-SCENARIOS.md`) needs no new version.
 - **Concurrency**: every change is read, applied and written back with `rev + 1`. The database rules refuse a write whose `rev` is not exactly one more than the stored one, so two phones acting at once can't overwrite each other; the loser re-reads and tries again, and a stale action ("the table moved on") is dropped. Phones ignore a late update older than what they show.
 - **Rules** (`database.rules.json`): only `/rooms/<room>` is readable and writable, and only with the `rev` check. Anyone with the database address can read or change a room.
 - **Test rooms**: `?room=<name>` on the link uses a separate room (used for testing; `selftest2` exists).
+- Game setting `cfg.cur` (added Jan 1, 2027, optional): `$` or `₹`. Games without it show $. The engine still writes $ in hand logs and results; each phone shows the game's symbol in their place. Read-aloud says rupees or dollars.
 - Room field `hosts` (added Jan 1, 2027, optional): player names who are hosts. Rooms without it treat `coordAs` as the only named host.
 - Hand fields `pre` and `preDrop` (added Jan 1, 2027, optional): queued actions by player id (`{t, amt, street}`), and the ones dropped because the bet changed.
 - **Game state** (inside `state.game`), hand field `dealt` (added Jan 1, 2027, optional): which streets the coordinator confirmed as dealt, e.g. `{"1":true}`. Older saved hands simply lack it; a hand already on the flop when this ships asks for one confirmation.

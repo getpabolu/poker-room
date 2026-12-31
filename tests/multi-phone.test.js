@@ -315,6 +315,31 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
     ok(JSON.parse(db.dump().rooms.r5.state).hosts.join() === 'bob' && ph.bob.q('#undo'), 'the last host cannot be removed');
     [h5, ...Object.values(ph)].forEach(c => c.close());
   }
+  // ---- currency: host picks $ or ₹ before starting (display only) ----
+  {
+    const h6 = client('h6', { room: 'r6' });
+    await h6.until(() => h6.q('#sr-name'), 'r6 setup');
+    h6.q('#sr').dispatchEvent(new h6.w.Event('submit', { cancelable: true }));
+    await h6.until(() => h6.q('#newname'), 'r6 lobby');
+    for (const n of ['ravi', 'kiran']) { h6.q('#newname').value = n; h6.q('#addf').dispatchEvent(new h6.w.Event('submit', { cancelable: true })); await h6.until(() => h6.q(`[data-n="${n}"]`), 'r6 add ' + n); }
+    ok(h6.q('[data-cur="$"]').classList.contains('on') && h6.q('[data-cur="₹"]') && h6.q('#start').textContent.endsWith('in $'), 'currency defaults to $ and the Start button names it');
+    ok(h6.q('[data-cur="₹"]').textContent === '₹' && !h6.text().includes('INR') && !h6.text().includes('USD'), 'symbols only, no spelled names');
+    await h6.click('[data-cur="₹"]');
+    ok(h6.q('#start').textContent.endsWith('in ₹') && h6.q('[data-bl]').textContent.includes('₹'), 'host picks ₹; blinds presets show ₹');
+    await h6.click('#start');
+    const p6 = client('p6', { room: 'r6', store: { 'pokerRoom.me.r6': 'ravi' } });
+    await p6.until(() => p6.q('.pl'), 'player at r6 table');
+    await h6.until(() => h6.q('#deal'), 'r6 deal'); await h6.click('#deal');
+    await p6.until(() => p6.text().includes('Pot ₹3'), 'pot in ₹ on the player phone');
+    ok(!/\$\d/.test(p6.text()), 'no $ amounts anywhere on the player phone');
+    ok(p6.q('#logd .log').textContent.includes('posted big blind ₹2'), 'hand log shows ₹');
+    ok([...p6.w.document.querySelectorAll('.pl')].every(b => !b.getAttribute('aria-label').includes('$')), 'seat labels use ₹');
+    // host switches back to $ from the menu mid-game
+    await h6.click('#menu'); ok(h6.q('[data-mcur="₹"]').classList.contains('on'), 'menu shows current currency'); await h6.click('[data-mcur="$"]');
+    await p6.until(() => p6.text().includes('Pot $3'), 'switch to $ mid-game reaches players');
+    ok(JSON.parse(JSON.parse(db.dump().rooms.r6.state).game ? db.dump().rooms.r6.state : '{}').game.cfg.cur === '$', 'currency saved with the game');
+    [h6, p6].forEach(c => c.close());
+  }
   // end game: everyone sees summary
   await siva.click('#menu'); await siva.click('#m-end'); await siva.click('#ok');
   await ana.until(() => ana.text().includes('Game 1 summary'), 'players see final summary');

@@ -193,6 +193,9 @@ header.top .logo{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:
 @media (prefers-reduced-motion:reduce){.logtop .log{animation:none}}
 .logtop + .felt-wrap{margin-top:2px}
 .logtop[open] + .felt-wrap{max-height:max(240px,calc(100dvh - var(--headH,52px) - var(--dockH,170px) - 210px))}
+/* currency choice */
+.curpick{display:flex;gap:8px}
+.curpick .chip{min-width:64px;min-height:52px;font-size:24px;font-weight:800;justify-content:center}
 /*END*/
 </style>
 </head>
@@ -595,7 +598,10 @@ const NOT_PLAYING = '__none__';
 const E = Engine;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = n => '$' + n;
+// game currency: display only ($ or ₹); amounts are the same numbers either way
+const CURS = ['$', '₹'];
+const cur = () => (R && R.game && R.game.cfg && R.game.cfg.cur) || (R && !R.game && ui && ui.cfg && ui.cfg.cur) || '$';
+const money = n => cur() + n;
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const day = t => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -771,6 +777,16 @@ function connect() {
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#newver')) location.reload(); });
 }
 
+// ---------- show the game currency in text the engine wrote with $ ----------
+function paintCur(root) {
+  const c = cur(); if (c === '$' || !root) return;
+  const re = /\$(?=\d)/g;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (n.data.includes('$')) n.data = n.data.replace(re, c);
+  root.querySelectorAll && root.querySelectorAll('[aria-label*="$"]').forEach(el => el.setAttribute('aria-label', el.getAttribute('aria-label').replace(re, c)));
+}
+if (typeof MutationObserver !== 'undefined') new MutationObserver(ms => { if (cur() === '$') return; ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) paintCur(n); else if (n.nodeType === 3 && n.parentNode) paintCur(n.parentNode); })); }).observe(document.body, { childList: true, subtree: true });
+
 // ---------- keep the table clear of the fixed bottom controls ----------
 function fitLayout() {
   const d = document.querySelector('.dock'), h = document.querySelector('header.top'), st = document.documentElement.style;
@@ -784,7 +800,7 @@ if (typeof MutationObserver !== 'undefined') {
 }
 
 // ---------- new version notice ----------
-const APP_VERSION = '2027-01-01.5';
+const APP_VERSION = '2027-01-01.6';
 let newVersion = false;
 async function checkVersion() {
   try {
@@ -821,7 +837,7 @@ let heard = null; // what has been announced already: {hand, n, last}
 function speak(text) {
   try {
     if (!window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/\$(\d+)/g, '$1 dollars').replace(/—/g, ''));
+    const u = new SpeechSynthesisUtterance(text.replace(/\$(\d+)/g, cur() === '₹' ? '$1 rupees' : '$1 dollars').replace(/—/g, ''));
     u.rate = 1.05; window.speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -998,7 +1014,7 @@ function renderLobby() {
   let body;
   if (c) {
     if (!ui.sel) ui.sel = (R.seats || []).filter(n => R.roster.includes(n));
-    if (!ui.cfg) ui.cfg = Object.assign({}, R.cfg);
+    if (!ui.cfg) ui.cfg = Object.assign({}, R.cfg, { cur: '$' }); // currency starts at $ for every game; the host confirms it
     const cfg = ui.cfg, sel = ui.sel;
     const presets = [[1, 2], [2, 5], [5, 10], [10, 20], [25, 50]];
     body = `<div class="wrap">
@@ -1012,16 +1028,19 @@ function renderLobby() {
       ${sel.length ? `<h2>Seats (${sel.length})</h2><p class="muted">Seat 1 deals first.</p><ul class="seats">${sel.map((n, i) => `<li><span class="grow"><b>${i + 1}.</b> ${esc(n)}</span>
         <button class="ghost" data-up="${i}" aria-label="Move ${esc(n)} up" ${i ? '' : 'disabled'}>↑</button>
         <button class="ghost" data-dn="${i}" aria-label="Move ${esc(n)} down" ${i < sel.length - 1 ? '' : 'disabled'}>↓</button></li>`).join('')}</ul>` : ''}
+      <h2>Currency</h2>
+      <div class="curpick">${CURS.map(c => `<button class="chip${(cfg.cur || '$') === c ? ' on' : ''}" data-cur="${c}" aria-label="${c === '$' ? 'Dollars' : 'Rupees'}">${c}</button>`).join('')}</div>
+      <p class="muted">Shown next to every amount. Check it before you start.</p>
       <h2>Buy-in</h2>
       <div class="row"><input id="buyin" type="number" inputmode="numeric" min="1" value="${cfg.buyIn}" style="max-width:140px"><span class="muted">Each buy-in is this amount.</span></div>
       <h2>Buy-ins allowed per player</h2>
       <div class="chips">${[1, 2, 3, 4, 5].map(n => `<button class="chip${(cfg.maxBuys || 3) === n ? ' on' : ''}" data-mb="${n}">${n}</button>`).join('')}</div>
       <p class="muted">Counts the first buy-in. You can allow 1 extra per player during the game.</p>
       <h2>Blinds</h2>
-      <div class="chips">${presets.map(([s, b]) => `<button class="chip${cfg.sb === s && cfg.bb === b ? ' on' : ''}" data-bl="${s},${b}">$${s} / $${b}</button>`).join('')}</div>
+      <div class="chips">${presets.map(([s, b]) => `<button class="chip${cfg.sb === s && cfg.bb === b ? ' on' : ''}" data-bl="${s},${b}">${money(s)} / ${money(b)}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><label class="grow">Small blind<input id="sb" type="number" inputmode="numeric" min="1" value="${cfg.sb}"></label><label class="grow">Big blind<input id="bb" type="number" inputmode="numeric" min="1" value="${cfg.bb}"></label></div>
       ${history()}</div>
-      <div class="dock"><div class="wrap"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players</button></div></div>`;
+      <div class="dock"><div class="wrap"><button class="gold" id="start" style="width:100%;min-height:58px;font-size:18px" ${sel.length < 2 || busy ? 'disabled' : ''}>Start game ${R.gameNo + 1} with ${sel.length} players in ${cfg.cur || '$'}</button></div></div>`;
   } else {
     body = `<div class="wrap"><h1>Waiting for game ${R.gameNo + 1}</h1>
       <p class="muted">${esc(coordName()[0].toUpperCase() + coordName().slice(1))} will start it. This page updates by itself.</p>
@@ -1056,6 +1075,7 @@ function renderLobby() {
   const mv = (i, d) => { const a = ui.sel; [a[i], a[i + d]] = [a[i + d], a[i]]; render(); };
   document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => mv(+b.dataset.up, -1));
   document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => mv(+b.dataset.dn, 1));
+  document.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { cfg.cur = b.dataset.cur; render(); });
   document.querySelectorAll('[data-mb]').forEach(b => b.onclick = () => { cfg.maxBuys = +b.dataset.mb; render(); });
   document.querySelectorAll('[data-bl]').forEach(b => b.onclick = () => { const [s, bb] = b.dataset.bl.split(',').map(Number); cfg.sb = s; cfg.bb = bb; render(); });
   const num = (id, k) => $(id).onchange = () => { const v = Math.round(+$(id).value); if (v > 0) cfg[k] = v; else $(id).value = cfg[k]; };
@@ -1066,7 +1086,7 @@ function renderLobby() {
     const sel = ui.sel.slice(), c2 = Object.assign({}, cfg);
     tx(S => {
       if (S.game) throw new Error('A game is already running');
-      const G = E.newGame(sel, c2);
+      const G = E.newGame(sel, c2); G.cfg.cur = c2.cur || '$';
       G.no = S.gameNo + 1; G.started = Date.now();
       S.gameNo = G.no; S.game = G; S.cfg = c2; S.seats = sel;
     }, { clearUndo: true, keepUndo: false });
@@ -1332,6 +1352,7 @@ function menuSheet() {
       <button id="m-bl">Change blinds</button>
       <form class="row" id="m-addf"><input id="m-name" class="grow" placeholder="New player name" maxlength="20" autocomplete="off"><button type="submit">Add</button></form>` : ''}
       ${co && H ? '<p class="muted" style="margin:0">Blinds and new players can be changed between hands.</p>' : ''}
+      ${co && G ? `<div class="row"><span class="grow">Currency</span><span class="curpick">${CURS.map(c => `<button class="chip${cur() === c ? ' on' : ''}" data-mcur="${c}" aria-label="${c === '$' ? 'Dollars' : 'Rupees'}">${c}</button>`).join('')}</span></div>` : ''}
       ${co ? `<button id="m-say">${sayOn ? 'Stop reading actions aloud' : 'Read every action aloud on this phone'}</button>` : ''}
       ${co && G ? `<button class="red" id="m-end">End game ${G.no}</button>` : ''}
       <button class="ghost" id="m-who">${co ? 'Change who you are' : `Not ${esc(me)}? Switch name`}</button>
@@ -1346,6 +1367,7 @@ function menuSheet() {
   });
   $('#m-who').onclick = () => { close(); me = ''; setCoord(false); try { localStorage.removeItem(ME_KEY); } catch (e) {} render(); };
   $('#m-l') && ($('#m-l').onclick = () => ledgerSheet(ledgerData(R.game)));
+  document.querySelectorAll('[data-mcur]').forEach(b => b.onclick = () => { const c = b.dataset.mcur; close(); tx(S => { if (S.game) S.game.cfg.cur = c; }, { keepUndo: false }); });
   $('#m-bl') && ($('#m-bl').onclick = () => {
     const sb = Math.round(+$('#m-sb').value), bb = Math.round(+$('#m-bb').value);
     if (!(sb > 0 && bb >= sb)) { toast('Big blind should be at least the small blind'); return; }
