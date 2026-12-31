@@ -3,7 +3,7 @@
   "private": true,
   "description": "Shared poker room for home games",
   "scripts": {
-    "test": "node tests/engine.test.js && node tests/hands.test.js && node tests/multi-phone.test.js"
+    "test": "node tests/version.test.js && node tests/engine.test.js && node tests/hands.test.js && node tests/multi-phone.test.js"
   },
   "devDependencies": {
     "eventsource": "2.0.2",

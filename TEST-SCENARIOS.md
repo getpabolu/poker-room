@@ -109,6 +109,7 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 | 9.8 | Old room format | Open a room saved before Jan 1, 2027, mid-game with undo history | Stacks read correctly; the first save converts it once; undo still works; later saves are small | Auto |
 | 9.9 | Two phones at once | Two phones act for the same player together | Only one counts; the other is told the table moved on | Auto |
 | 9.10 | New version notice | Deploy a new `version.txt` while a page is open | "New version ready. Tap to reload" shows within a minute; tap reloads | Live |
+| 9.11 | Every release raises the version | `npm test` | Fails if `APP_VERSION` and `version.txt` differ | Auto |
 
 ## Running the automated tests
 
@@ -116,6 +117,7 @@ The automated tests are in `tests/`:
 
 - `engine.test.js`: betting, blinds, rotation, side pots, buy-ins
 - `hands.test.js`: hand ranking and suggested winners
+- `version.test.js`: the app version in `index.html` matches `version.txt` (so the reload bar shows after every update)
 - `multi-phone.test.js`: six simulated phones play through the app against a stand-in database (`mockdb.js`)
 
 Run them with `npm install` then `npm test` on a computer with Node.js 20 or later.

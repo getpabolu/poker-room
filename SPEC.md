@@ -141,6 +141,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Jan 1 | Menu moved to the top bar; Undo to the bottom-left corner of the table | Frees the bottom row; Siva chose bottom-left for Undo |
 | Jan 1 | Coordinator's buttons for others folded into *Action on <name>* | Less clutter; own turn stays open |
 | Jan 1 | *New version, tap to reload* notice | Nobody keeps an old copy |
+| Jan 1 | Every future update raises the version so the gold reload bar shows; checked by `npm test` | Siva's standing rule |
 | Jan 1 | Renamed Poker Buddy with a PB icon; repo and link stay poker-room | Siva kept the link |
 | Jan 1 | Bottom bar fixed and the table sized above it | The bottom seat was hidden behind the controls |
 | Dec 30 | Spec split into Foundational, Middle and Surface tiers; Foundational list confirmed by Siva | Siva confirms Foundational changes first, hears about Middle changes, and Surface changes are just documented |
@@ -168,6 +169,16 @@ Everything you tap often sits in the bottom bar, where a right thumb reaches wit
 ## New version notice · Middle
 
 `version.txt` holds the version of the live app. Each open page checks it every minute and when brought back to the front; if it differs from its own, a gold bar *New version ready. Tap to reload* shows under the header. Updates are built on a separate branch and moved to main between games.
+
+**Standing rule (Siva, Jan 1, 2027):** every future update to the app must bring up the gold reload bar on phones that are already open, so players move to the latest version.
+
+Release checklist, for every change to `index.html`:
+1. Raise `APP_VERSION` in `index.html` (format `YYYY-MM-DD.N`).
+2. Put the same value in `version.txt`.
+3. `npm test` checks that the two match, and fails if they don't.
+4. Merge to main, then check in a test room that a page left open on the old version shows the gold bar.
+
+A change only to the docs (`SPEC.md`, `TEST-SCENARIOS.md`) needs no new version.
 
 ## Live sync and data · Foundational
 
