@@ -111,6 +111,9 @@ Last run: Jan 1, 2027. All Auto scenarios pass; Live checks on the test room `se
 | 8.5 | Bottom seat visible | 7 players, small phone, your turn | Your seat at the bottom sits fully above the buttons and the last-result line | Live |
 | 8.6 | Icons | Look at the screen | Menu is a three-line icon at the right of the top bar; Undo is a round arrow in the bottom-left corner of the table (coordinator only) | Auto, Live |
 | 8.7 | Name and icon | Open the page; add to home screen | Title and header say Poker Buddy; icon is a gold PB on green | Live, Manual |
+| 8.8 | Logo in the app bar | Open any table screen | Round PB logo at the left of the top bar | Auto, Live |
+| 8.9 | Hand log at top right | Tap "This hand so far" | Panel opens above the table and the table slides down; tap again and it slides back | Auto (position), Live |
+| 8.10 | Seats inside the screen | 7 to 8 players on a narrow phone | No seat or D/SB/BB badge cut off at the edge | Auto (style), Live |
 
 ## 9. Sound, undo, sync
 

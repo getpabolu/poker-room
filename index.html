@@ -180,6 +180,19 @@ header.top .menu-top{margin-left:auto;flex:0 0 auto;width:48px;height:44px;min-h
 .pre{margin:2px 0 6px}
 .pre .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .pre .chip{min-height:44px;justify-content:center}
+/* PB logo in the app bar */
+header.top .logo{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:block}
+/* hand log at the top right of the table; opening it slides the table down */
+.logtop{min-height:28px;margin:4px 0 0;text-align:right}
+.logtop summary{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 2px 2px 10px;cursor:pointer;color:var(--dim);font-size:14px;list-style:none}
+.logtop summary::-webkit-details-marker{display:none}
+.logtop summary::after{content:'▾'}
+.logtop[open] summary::after{content:'▴'}
+.logtop .log{text-align:left;margin:4px 0 0;background:rgba(10,42,31,.6);border:1px solid var(--line);border-radius:12px;padding:8px 12px;animation:logslide .25s ease-out}
+@keyframes logslide{from{max-height:0;opacity:0}to{max-height:160px;opacity:1}}
+@media (prefers-reduced-motion:reduce){.logtop .log{animation:none}}
+.logtop + .felt-wrap{margin-top:2px}
+.logtop[open] + .felt-wrap{max-height:max(240px,calc(100dvh - var(--headH,52px) - var(--dockH,170px) - 210px))}
 /*END*/
 </style>
 </head>
@@ -771,7 +784,7 @@ if (typeof MutationObserver !== 'undefined') {
 }
 
 // ---------- new version notice ----------
-const APP_VERSION = '2027-01-01.4';
+const APP_VERSION = '2027-01-01.5';
 let newVersion = false;
 async function checkVersion() {
   try {
@@ -906,9 +919,10 @@ function firePre(G) {
 // a betting round has ended and the next street's cards haven't been confirmed as dealt
 const waitingDeal = H => !!(H && H.stage === 'bet' && !H.runout && H.street > 0 && !(H.dealt || {})[H.street]);
 
+const LOGO = '<img class="logo" src="icon-192.png" width="34" height="34" alt="Poker Buddy">';
 // ---------- screens ----------
 function shell(inner, headerRight = '') {
-  return `<header class="top"><div class="wrap">${inner.head || '<div class="grow"><b>Poker Buddy</b></div>'}${headerRight}</div></header>
+  return `<header class="top"><div class="wrap">${inner.head || LOGO + '<div class="grow"><b>Poker Buddy</b></div>'}${headerRight}</div></header>
     ${newVersion ? '<button class="newver" id="newver">New version ready. Tap to reload</button>' : ''}${online ? '' : '<div class="offline">Not connected. Trying again…</div>'}${inner.body}`;
 }
 
@@ -973,8 +987,8 @@ function renderCoordWho() {
 
 function gameHead() {
   const G = R.game, H = G && G.hand;
-  const left = G ? `<div class="grow"><div class="pot"><small>Hand ${H ? H.no : G.handNo + 1} · Game ${G.no} · since ${clock(G.started)}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
-    : `<div class="grow"><b>Poker Buddy</b><div class="muted">${isCoord() ? (me && me !== NOT_PLAYING ? esc(me) + ' · running the game' : 'Running the game') : esc(me)}</div></div>`;
+  const left = LOGO + (G ? `<div class="grow"><div class="pot"><small>Hand ${H ? H.no : G.handNo + 1} · Game ${G.no} · since ${clock(G.started)}</small>${H ? 'Pot ' + money(E.potTotal(G)) : `Blinds ${money(G.cfg.sb)}/${money(G.cfg.bb)}`}</div></div>`
+    : `<div class="grow"><b>Poker Buddy</b><div class="muted">${isCoord() ? (me && me !== NOT_PLAYING ? esc(me) + ' · running the game' : 'Running the game') : esc(me)}</div></div>`);
   return left + (isCoord() && sayOn ? '<span class="tag you" title="Reading actions aloud">Sound on</span>' : '') + menuBtn();
 }
 
@@ -1107,7 +1121,7 @@ function renderTable() {
     else if (!inH && p.stack === 0) tag = `<span class="tag">${E.buysLeft(G, p) > 0 ? 'Out of chips' : 'Out'}</span>`;
     const tappable = co || p.name === me;
     const shownC = inH && H.shown && H.shown[p.id] ? `<span class="shown">${H.shown[p.id].map(c => cardHtml(c, true)).join('')}</span>${sug && sug.hands[p.id] ? `<span class="hn">${esc(sug.hands[p.id].name)}</span>` : ''}` : '';
-    const seat = `<button class="pl seat${L && L.id === p.id ? ' turn' : ''}${fold || (!inH && H) ? ' fold' : ''}${p.name === me ? ' me' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" ${tappable ? `data-p="${p.id}"` : 'tabindex="-1"'} aria-label="${esc(p.name)}, ${money(p.stack)}">
+    const seat = `<button class="pl seat${L && L.id === p.id ? ' turn' : ''}${fold || (!inH && H) ? ' fold' : ''}${p.name === me ? ' me' : ''}" style="left:clamp(52px,${x.toFixed(1)}%,calc(100% - 52px));top:${y.toFixed(1)}%" ${tappable ? `data-p="${p.id}"` : 'tabindex="-1"'} aria-label="${esc(p.name)}, ${money(p.stack)}">
       ${badge(shown, p.id)}<span class="nm">${esc(p.name)}</span><span class="amt">${money(p.stack)}</span>${tag}${shownC}</button>`;
     const bet = inH && H.bets[p.id] ? `<span class="betchip" style="left:${bx.toFixed(1)}%;top:${by.toFixed(1)}%">${money(H.bets[p.id])}</span>` : '';
     return seat + bet;
@@ -1177,15 +1191,19 @@ function renderTable() {
       <div class="chips">${opts.map(([t, l, a]) => `<button class="chip${cur && cur.t === t && (t !== 'call' || cur.amt === a) ? ' on' : ''}" data-pre="${t}" data-amt="${a}" ${busy ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>`;
   }
 
+  // hand log at the top right; opening it pushes the table down. Between hands it shows the last hand.
+  const logItems = H ? H.log : (G.last && G.last.log) || [];
+  const logLabel = H ? 'This hand so far' : G.last ? `Hand ${G.last.no}` : '';
   $('#app').innerHTML = shell({ head: gameHead(), body: `<main class="wrap">
+      ${logItems.length ? `<details ${ui.showLog ? 'open' : ''} id="logd" class="logtop"><summary>${logLabel}</summary><ul class="log">${logItems.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : '<div class="logtop"></div>'}
       <div class="felt-wrap"><div class="felt"></div>${rows}<div class="centre">${centre}</div>${co ? undoBtn() : ''}</div>
-      ${H && H.log.length ? `<details ${ui.showLog ? 'open' : ''} id="logd"><summary class="muted" style="padding:6px 0;cursor:pointer">This hand so far</summary><ul class="log">${H.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
     </main>
     <div class="dock slim"><div class="wrap">${capPrompt}${dock}</div></div>` });
 
   $('#undo') && ($('#undo').onclick = () => tx(null, { undo: true }));
   $('#menu').onclick = menuSheet;
-  $('#logd') && $('#logd').addEventListener('toggle', e => { ui.showLog = e.target.open; });
+  $('#logd') && $('#logd').addEventListener('toggle', e => { ui.showLog = e.target.open; const ul = e.target.querySelector('.log'); if (ul) ul.scrollTop = ul.scrollHeight; });
+  { const ul = $('#logd[open] .log'); if (ul) ul.scrollTop = ul.scrollHeight; }
   $('#actd') && $('#actd').addEventListener('toggle', e => { ui.actOpen = e.target.open ? H.no + ':' + L.id : null; if (!e.target.open && ui.raise) { ui.raise = false; render(); } });
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => playerSheet(b.dataset.p));
   $('#deal') && ($('#deal').onclick = () => tx(S => { E.startHand(S.game); }));

@@ -64,8 +64,9 @@ The coordinator never gets a seat for the role itself. If they play, they are li
    - Coordinator: add names, tap who is playing (tap order = seat order, arrows to reorder; seat 1 deals first), set the buy-in amount, how many buy-ins each player may use, and the blinds, then *Start game N*.
    - Players: "Waiting for game N", plus past games and their summaries.
 4. **Table** (a game is running)
-   - Header on every phone: pot (or blinds between hands), with *Hand N · Game N · since h:mm*, and the Menu icon on the right. The coordinator's Undo is at the table's bottom-left.
-   - **Oval table**: players sit around a drawn poker table in seat order. Your own seat is always at the bottom, nearest your thumb (the coordinator sees seat 1 at the bottom if not playing). Each seat shows the name, stack, a D/SB/BB marker, and a tag (Away, All in, Folded, Out of chips). The player to act has a gold ring. Bets this round sit as gold chips between the seat and the middle.
+   - Header on every phone: the PB logo, pot (or blinds between hands), with *Hand N · Game N · since h:mm*, and the Menu icon on the right. The coordinator's Undo is at the table's bottom-left.
+   - **Hand log**: *This hand so far* is a small link at the top right, above the table. Opening it slides the table down to show the actions in a panel (scrolled to the newest); closing it slides the table back up. Between hands it shows the last hand's actions as *Hand N*.
+   - **Oval table**: players sit around a drawn poker table in seat order. Your own seat is always at the bottom, nearest your thumb (the coordinator sees seat 1 at the bottom if not playing). Seats are kept fully inside the screen, badges included, on narrow phones. Each seat shows the name, stack, a D/SB/BB marker, and a tag (Away, All in, Folded, Out of chips). The player to act has a gold ring. Bets this round sit as gold chips between the seat and the middle.
    - **Middle of the table**: the street (Pre-flop, Flop, Turn, River, Showdown) and the board cards. The coordinator taps the board to enter cards.
    - **Controls**: no fixed card or panel. A single line ("Your turn · $4 to call · stack $96" or "Waiting for Ravi") and, on your turn, one row of four buttons at the bottom edge.
    - Action panel (bottom): on your turn *All in*, *Bet/Raise…*, *Fold*, *Check* or *Call $X*. Others see "Waiting for <name>". The coordinator sees a folded "Action on <name>" line and can open it to act for anyone.
@@ -143,6 +144,7 @@ Coordinator only: Menu > *Read every action aloud on this phone*. Uses the brows
 | Jan 1 | Camera button dropped; *Enter the flop* etc. open the card picker | Siva's request |
 | Jan 1 | Slim header: pot, then *Hand · Game · since*; pot not repeated on the table | Save space at the top |
 | Jan 1 | Undo and Menu as icons | Siva's request |
+| Jan 1 | PB logo in the app bar; hand log moved to the top right, table slides down when it opens; seats kept inside the screen | Siva's request; the SB badge was cut off at the edge |
 | Jan 1 | Card entry optional: board glows gold for hosts, no Enter button | Siva didn't want to be pushed to enter cards |
 | Jan 1 | Co-hosts: any seated player can be made a host; at least one host always remains | Siva's decision (Roles, Foundational) |
 | Jan 1 | Players can queue Check/Fold, Check, Call $X or Fold before their turn | Saves time at the table; Siva's request |
@@ -164,7 +166,7 @@ The coordinator can undo the last 20 changes (actions, deals, payouts, rebuys, a
 
 Everything you tap often sits in the bottom bar, where a right thumb reaches without shifting grip. The top of the screen shows information, plus the Menu icon.
 
-- **Header (top app bar)**, slim: the pot in bold (blinds between hands), with fine print *Hand N · Game N · since 10:54 PM*. The pot is not repeated in the table centre. The three-line Menu icon sits at its right end.
+- **Header (top app bar)**, slim: the round PB logo on the left, then the pot in bold (blinds between hands), with fine print *Hand N · Game N · since 10:54 PM*. The pot is not repeated in the table centre. The three-line Menu icon sits at its right end.
 - **Undo** (coordinator only): a round arrow icon in the bottom-left corner of the table, well away from Call/Check on the bottom right.
 - **Bottom bar** (fixed to the bottom edge): only the prompts and action buttons (or Deal, Pay, Start game). The table is sized to fit above it, so no seat hides behind it.
 - **Action buttons**: one row along the bottom edge: *All in*, *Bet/Raise…*, *Fold*, *Check/Call*. Check/Call is bottom right, where the thumb rests; All in is at the far left so it isn't tapped by accident. No fixed card behind them: the table shows through above.

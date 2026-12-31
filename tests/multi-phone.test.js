@@ -61,6 +61,8 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   await siva.click(siva.q('[data-mb="2"]'));
   await siva.click('#start');
   for (const c of [ana, ben, cal, dev]) await c.until(() => c.text().includes('Game 1 · since'), c.label + ' sees game 1 and start time');
+  ok(ana.q('header.top img.logo')?.getAttribute('src') === 'icon-192.png' && siva.q('header.top img.logo'), 'PB logo in the app bar');
+  ok([...ana.q('.pl.seat').getAttribute('style').matchAll(/clamp\(52px/g)].length === 1, 'seats kept inside the screen edge');
   ok(true, 'all phones show game number and start time');
   // Cal steps away himself
   await cal.click(cal.row('Cal')); await cal.click('#s-away');
@@ -68,6 +70,7 @@ const ok = (v, m) => { if (!v) throw new Error('FAIL: ' + m); console.log('ok -'
   ok(!ana.q('#deal'), 'only coordinator deals');
   await siva.click('#deal'); // seats: Siva D, Ana SB, Ben BB, Cal, Dev
   for (const c of [ana, ben, cal, dev]) await c.until(() => c.text().includes('Pot $3'), c.label + ' sees pot $3');
+  { const lg = ana.q('#logd'); ok(lg && lg.classList.contains('logtop') && lg.nextElementSibling.classList.contains('felt-wrap') && !lg.open, '"This hand so far" sits above the table at the top right, closed'); }
   ok(siva.row('Siva').querySelector('.btn.d') && siva.row('Ana').querySelector('.btn.s') && siva.row('Ben').querySelector('.btn.b'), 'dealer and blinds marked');
   // Cal is away and is first to act -> auto folded; Dev to act
   await dev.until(() => dev.who() === 'Your turn', 'Dev gets his turn');
